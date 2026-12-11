@@ -3,6 +3,7 @@
 <div align="center">
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
+[![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
 [![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -10,44 +11,58 @@
 
 </div>
 
-A precise search and folder filter for the Extra Networks tabs (LoRA, Checkpoints, Textual Inversion).
-Find a LoRA by its Civitai name or trigger words even when the file is called `1.safetensors`, pick
-folders without them leaking into the search, and narrow down by base model with one click.
+A precise search and folder filter for the **Extra Networks** tabs (LoRA, Checkpoints, Textual Inversion). Find a LoRA by its **Civitai name or trigger words** even when the file is called `1.safetensors`, pick **folders** without them leaking into the search box, and narrow the list down by **base model** with one click.
+
+> [!Important]
+> Extra Networks Advanced only replaces the search and the folder filter. Cards, sorting, tree view and Refresh stay Forge Neo's own. Turn it off in Settings and Forge's filter is back right away, no reload needed.
 
 ---
 
-## 📋 Table of Contents
+## 🆕 What's New
 
-- [Why](#-why)
-- [Search syntax](#-search-syntax)
-- [Folders](#-folders)
-- [Base model chips](#-base-model-chips)
-- [What gets indexed](#-what-gets-indexed)
-- [Installation](#-installation)
-- [Settings](#-settings)
-- [Development](#-development)
+### v0.1.0 - First Release
+
+A search that finds the model you mean, a folder filter that stays a folder filter, and base model chips.
+
+- **Find models by their Civitai name and trigger words** - a LoRA saved as `1.safetensors` or a UUID shows up when you type its name or its trigger
+- **Words match at the start of a word** - `flux` finds `flux_dev` and no longer `superflux`; `_` `-` `.` count as spaces, and the hash and the description no longer get in the way
+- **Search syntax** - `"exact words"`, `-exclude`, `a | b`, `*anywhere`, and `name:` `folder:` `tag:` `base:` `hash:` `desc:` for one field only
+- **Real folder filter** - click a folder for only that folder, Ctrl+click to add more, Alt+click to exclude one; folders never go into the search box
+- **Filter bar** - result count, the folders you picked, and base model chips (SDXL, Flux.1, Anima, Krea...) with counts
+- **On/off switch** that applies right away; add it to Quicksettings for a switch in the top bar
 
 ---
 
-## ❓ Why
+## ✨ Features
 
-Forge's own filter matches every word as a substring of *relative path + hash + description*, and a
-folder click just types the folder path into the search box. So:
+- **A search that knows your models** - besides the file name and folder, plain words search the Civitai model name, the trigger words / activation text, the Civitai tags, the top training tags of the LoRA and the base model
+- **Precise matching** - every word must match at the start of a word, accents and case are ignored, and `flux-dev`, `flux_dev` and `flux dev` are the same thing
+- **Search syntax** for when plain words are not enough (see [Search Syntax](#-search-syntax))
+- **Folder filter** for both the folder buttons and the tree view:
+  - **Click** - only this folder; click it again to clear
+  - **Ctrl+click** - add another folder
+  - **Alt+click** - exclude a folder, e.g. everything in `Anima` except `Anima/old`
+  - **subfolders** - decide whether models in subfolders count
+- **Base model chips** - one chip per model family with the number of models left by the other filters; click one to keep only that family, Ctrl+click to add more. `SDXL 1.0`, `sdxl_base_v1-0` and `stable-diffusion-xl-v1-base` all become **SDXL**; Pony, Illustrious and NoobAI keep their own chips; **?** is for models without base model information
+- **Works with what you already have** - reads the files next to your models, written by Forge's *Edit metadata*, [sd-civitai-browser-neo](https://github.com/eduardoabreu81/sd-civitai-browser-neo) or Civitai Helper, plus the metadata inside the safetensors file. Nothing is downloaded and nothing is written
+- **On/off right away** - turn it off and Forge's own filter is back on the spot; turn it on again and your folders and chips are still there
 
-- the folder `Flux` also shows `Flux2`, `superflux_style` and anything whose description says "flux";
-- a folder named `Character LoRAs` becomes two loose words that can match anywhere;
-- short words hit the hash by chance (`a1`, `f8`);
-- a LoRA saved as `1.safetensors` or a UUID can only be found by that name.
+## 📦 Installation
 
-Extra Networks Advanced replaces that filter. Everything else (sorting, tree view, cards, refresh) stays Forge's.
-Turn it off in Settings and Forge's own filter is back on the spot; add `ena_enabled` to
-**Settings → User interface → Quicksettings list** for an on/off switch in the top bar.
+1. Open Forge Neo WebUI
+2. Go to **Extensions** → **Install from URL**
+3. Paste: `https://github.com/eduardoabreu81/extra-networks-adv-neo`
+4. Click **Install** and **restart** the WebUI (the index of names and tags is served by the extension's backend, which loads at startup)
 
-## 🔤 Search syntax
+## 🛠️ How to Use
+
+Open any Extra Networks tab and type in its **Search** box as usual. The filter bar above the folder buttons shows how many models are left, the folders you picked and the base model chips. Hover the **?** at the end of the bar for a quick reminder of the syntax, and use **clear** to reset the search, the folders and the chips at once.
+
+### 🔤 Search Syntax
 
 | Query | Finds |
 |---|---|
-| `flux dev` | every word must match, at the start of a word; `_` `-` `.` count as spaces (`flux-dev` finds `flux_dev`) |
+| `flux dev` | every word must match, at the start of a word |
 | `"blue hair"` | these exact words, in this order |
 | `-style` | excludes models matching `style` |
 | `anime \| manga` | either one |
@@ -59,48 +74,19 @@ Turn it off in Settings and Forge's own filter is back on the spot; add `ena_ena
 | `hash:8cff66` | hash prefix |
 | `desc:watercolor` | the card description |
 
-Plain words search the name, folder, tags and base model. Accents and case are ignored.
-Hover the **?** in the filter bar for a quick reminder.
+Plain words search the name, folder, tags and base model. The hash and the description are only searched with `hash:` and `desc:` (or with the description setting below).
 
-## 📁 Folders
+### 🧾 What Gets Indexed
 
-Works with both the folder buttons and the tree view.
-
-- **Click**: only this folder (click it again to clear)
-- **Ctrl+click**: add another folder
-- **Alt+click**: exclude a folder (e.g. everything in `Anima` except `Anima/old`)
-
-The selection shows as chips in the filter bar; click a chip to remove it. **subfolders** decides
-whether models in subfolders count. The folder never goes into the search box, so you can search
-inside the selected folders.
-
-## 🏷️ Base model chips
-
-The filter bar lists the base models of the models left by the other filters, with counts.
-Click one to keep only that base model, Ctrl+click to add more. Labels are normalized per family:
-`SDXL 1.0`, `sdxl_base_v1-0` and `stable-diffusion-xl-v1-base` all become **SDXL**; Pony,
-Illustrious and NoobAI keep their own chips. **?** is for models without base model information.
-
-## 🧾 What gets indexed
-
-On first use of a tab, the extension asks the server for an index of that tab (`/extra-networks-adv/index`),
-built from data already next to your models:
+The first time you open a tab, the extension asks its backend for an index of that tab, built from data already next to your models:
 
 | Source | Used for |
 |---|---|
-| `<model>.json` (Forge user metadata, written by sd-civitai-browser-neo too) | activation text, `sd version`, `baseModel`, `modelTags` |
+| `<model>.json` (Forge's *Edit metadata*, also written by sd-civitai-browser-neo) | activation text, `sd version`, `baseModel`, `modelTags` |
 | `<model>.api_info.json` (sd-civitai-browser-neo) or `<model>.civitai.info` (Civitai Helper) | Civitai model name, version name, trained words, base model |
-| safetensors metadata | `ss_output_name`, top training tags (`ss_tag_frequency`), `modelspec.architecture`, `ss_base_model_version` |
+| safetensors metadata | output name, top training tags, `modelspec.architecture`, `ss_base_model_version` |
 
-Nothing is downloaded and nothing is written. The index is cached in memory and rebuilt for a file
-when it or its sidecar files change. After a **Refresh** that adds models, the index is fetched again.
-
-## 📦 Installation
-
-1. Open Forge Neo WebUI
-2. Go to **Extensions** → **Install from URL**
-3. Paste: `https://github.com/eduardoabreu81/extra-networks-adv-neo`
-4. Click **Install** and restart the WebUI (the index route is registered at startup)
+The index is kept in memory and rebuilt for a file when it or its side files change. After a **Refresh** that adds models, it is fetched again. Without any of the side files, the search still covers the file name, the folder and what is inside the safetensors file.
 
 ## ⚙️ Settings
 
@@ -108,23 +94,41 @@ when it or its sidecar files change. After a **Refresh** that adds models, the i
 
 | Setting | Default | |
 |---|---|---|
-| Enable Extra Networks Advanced | on | off gives back Forge's own filter, right away (no reload) |
+| Enable Extra Networks Advanced | on | off gives back Forge's own filter, right away |
 | Plain words match | Word start | *Anywhere* behaves like Forge's substring search |
 | Plain words also search the card description | off | `desc:` always does |
 | Index the top training tags from LoRA metadata | on | used by `tag:` and plain words |
-| Show the filter bar | on | Reload UI |
+| Show the filter bar | on | applied on Reload UI |
 
-## 🛠️ Development
+> [!Tip]
+> Add `ena_enabled` to **Settings → User interface → Quicksettings list** for an on/off switch in the top bar.
+
+## 🧪 Development
 
 ```bash
 node tests/query.test.js          # search syntax and folder matching
-python tests/test_index.py        # base model normalization and index entries
+python tests/test_index.py        # base model names and index entries
 python tests/test_index.py <dir>  # also index a real LoRA folder and print a sample
 ```
 
-The query engine in `javascript/extra_networks_adv.js` has no DOM dependency and is exported for
-Node, so the tests run without a browser.
+## 🙏 Credits
 
-## 📄 License
+- **[Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)** by Haoming02
 
-MIT — see [LICENSE](LICENSE).
+---
+
+## 📜 License
+
+MIT — see [LICENSE](LICENSE)
+
+---
+
+<div align="center">
+
+Made with ❤️ for the Stable Diffusion community
+
+**[Report Bug](https://github.com/eduardoabreu81/extra-networks-adv-neo/issues)** • **[Request Feature](https://github.com/eduardoabreu81/extra-networks-adv-neo/issues)** • **[☕ Ko-fi](https://ko-fi.com/eduardoabreu81)**
+
+<sub>More Forge Neo extensions at <a href="https://eduardoabreu81.github.io/">eduardoabreu81.github.io</a></sub>
+
+</div>

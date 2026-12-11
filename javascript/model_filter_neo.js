@@ -1,0 +1,660 @@
+/*
+ * Model Filter Neo - a precise search and folder filter for the Forge Neo Extra Networks.
+ *
+ * Forge's own filter matches every space-separated word as a substring of
+ * "relative path + hash + description", and a folder click just types the folder path
+ * into the search box. This replaces both:
+ *
+ *   flux dev           every word must match (at the start of a word, "_-." count as spaces)
+ *   "blue hair"        exact words, in this order
+ *   -style             exclude
+ *   anime | manga      either one
+ *   *flux              match anywhere inside a word
+ *   name: folder: tag: base: hash: desc:   search one field only (tag:"blue hair")
+ *
+ * Folders (tree or folder buttons): click = only this folder, Ctrl+click = add,
+ * Alt+click = exclude. The folder selection is kept apart from the search text.
+ */
+(function () {
+    "use strict";
+
+    // ------------------------------------------------------------------ query engine
+
+    const FIELDS = {
+        name: "name",
+        n: "name",
+        folder: "folder",
+        dir: "folder",
+        path: "folder",
+        tag: "tag",
+        tags: "tag",
+        trigger: "tag",
+        base: "base",
+        arch: "base",
+        hash: "hash",
+        desc: "desc",
+        description: "desc",
+    };
+
+    function norm(s) {
+        return String(s == null ? "" : s)
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[̀-ͯ]/g, "")
+            .replace(/[\s_\-.,;:/\\|()[\]{}'"`!?+=~^]+/g, " ")
+            .trim();
+    }
+
+    function normPath(s) {
+        return String(s == null ? "" : s)
+            .trim()
+            .toLowerCase()
+            .replace(/\\/g, "/")
+            .replace(/\/+/g, "/")
+            .replace(/^\/|\/$/g, "");
+    }
+
+    function tokenize(q) {
+        const out = [];
+        const n = q.length;
+        let i = 0;
+        while (i < n) {
+            const c = q[i];
+            if (/\s/.test(c)) {
+                i++;
+                continue;
+            }
+            if (c === "|") {
+                out.push({ op: "or" });
+                i++;
+                continue;
+            }
+            let neg = false;
+            if (c === "-" && i + 1 < n && !/[\s|]/.test(q[i + 1])) {
+                neg = true;
+                i++;
+            }
+            let field = null;
+            const m = /^([a-z]+):/i.exec(q.slice(i));
+            if (m && FIELDS[m[1].toLowerCase()]) {
+                field = FIELDS[m[1].toLowerCase()];
+                i += m[0].length;
+            }
+            let value;
+            let quoted = false;
+            if (q[i] === '"') {
+                const end = q.indexOf('"', i + 1);
+                value = end < 0 ? q.slice(i + 1) : q.slice(i + 1, end);
+                i = end < 0 ? n : end + 1;
+                quoted = true;
+            } else {
+                let j = i;
+                while (j < n && !/\s/.test(q[j]) && q[j] !== "|") j++;
+                value = q.slice(i, j);
+                i = j;
+            }
+            out.push({ neg, field, value, quoted });
+        }
+        return out;
+    }
+
+    function makeTerm(tok) {
+        let value = tok.value;
+        let anywhere = false;
+        if (!tok.quoted && value.startsWith("*")) {
+            anywhere = true;
+            value = value.replace(/^\*+/, "");
+        }
+        if (!tok.quoted) value = value.replace(/\*+$/, "");
+        const text = tok.field === "folder" ? normPath(value) : tok.field === "hash" ? value.trim().toLowerCase() : norm(value);
+        if (!text) return null;
+        return { field: tok.field, text, exact: tok.quoted, anywhere };
+    }
+
+    /** Parses a query into clauses: [{neg, alts: [term]}]. All clauses must hold. */
+    function parseQuery(q) {
+        const clauses = [];
+        let pendingOr = false;
+        for (const tok of tokenize(String(q || ""))) {
+            if (tok.op === "or") {
+                pendingOr = true;
+                continue;
+            }
+            const term = makeTerm(tok);
+            if (!term) continue;
+            const last = clauses[clauses.length - 1];
+            if (pendingOr && last && !last.neg && !tok.neg) {
+                last.alts.push(term);
+            } else {
+                clauses.push({ neg: tok.neg, alts: [term] });
+            }
+            pendingOr = false;
+        }
+        return clauses;
+    }
+
+    function textMatch(hay, term, anywhereMode) {
+        if (!hay) return false;
+        if (term.exact) return (" " + hay + " ").indexOf(" " + term.text + " ") !== -1;
+        if (term.anywhere || anywhereMode) return hay.indexOf(term.text) !== -1;
+        return (" " + hay).indexOf(" " + term.text) !== -1;
+    }
+
+    function termMatch(rec, term, opt) {
+        const anywhere = !!(opt && opt.anywhere);
+        switch (term.field) {
+            case "name":
+                return textMatch(rec.name, term, anywhere);
+            case "folder": {
+                // folder: matches folder names; a value with "/" must match whole path segments.
+                if (term.text.indexOf("/") !== -1) {
+                    if (term.exact) return rec.dir === term.text || rec.dir.endsWith("/" + term.text);
+                    return ("/" + rec.dir).indexOf("/" + term.text) !== -1;
+                }
+                return textMatch(norm(rec.dir), { text: norm(term.text), exact: term.exact, anywhere: term.anywhere }, anywhere);
+            }
+            case "tag":
+                return textMatch(rec.tags, term, anywhere);
+            case "base":
+                return rec.base ? textMatch(rec.base, term, anywhere) : term.text === "unknown";
+            case "hash":
+                return !!rec.hash && rec.hash.indexOf(term.text) === 0;
+            case "desc":
+                return textMatch(rec.desc, term, anywhere);
+            default:
+                return textMatch(rec.all, term, anywhere) || (!!(opt && opt.description) && textMatch(rec.desc, term, anywhere));
+        }
+    }
+
+    function matchQuery(rec, clauses, opt) {
+        for (const clause of clauses) {
+            let hit = false;
+            for (const term of clause.alts) {
+                if (termMatch(rec, term, opt)) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (clause.neg ? hit : !hit) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Folder filter. `folder` is a normalized path relative to the parent of the model root
+     * ("lora/flux/chars", as the tree gives it) or "*\/flux/chars" for the folder buttons,
+     * which are relative to the root itself.
+     */
+    function folderMatch(recDir, folder, subfolders) {
+        let dir = recDir;
+        let f = folder;
+        if (f.indexOf("*/") === 0) {
+            f = f.slice(2);
+            const cut = dir.indexOf("/");
+            dir = cut === -1 ? "" : dir.slice(cut + 1);
+        }
+        if (dir === f) return true;
+        return subfolders && dir.indexOf(f + "/") === 0;
+    }
+
+    function foldersMatch(recDir, folders, subfolders) {
+        let hasInclude = false;
+        let included = false;
+        for (const f of folders) {
+            const hit = folderMatch(recDir, f.path, subfolders);
+            if (f.mode === "exclude") {
+                if (hit) return false;
+            } else {
+                hasInclude = true;
+                if (hit) included = true;
+            }
+        }
+        return !hasInclude || included;
+    }
+
+    /** Builds the searchable record of one card from its DOM data and its index entry. */
+    function makeRecord(data, entry) {
+        const rel = normPath(data.rel || "");
+        const cut = rel.lastIndexOf("/");
+        const dir = cut === -1 ? "" : rel.slice(0, cut);
+        const file = cut === -1 ? rel : rel.slice(cut + 1);
+        const names = [data.name, file.replace(/\.[a-z0-9]+$/, "")].concat(entry && entry.n ? entry.n : []);
+        const name = norm(names.join(" ¦ "));
+        const tags = entry && entry.t ? entry.t.map(norm).join(" ¦ ") : "";
+        const base = entry && entry.b ? entry.b : "";
+        return {
+            name,
+            dir,
+            tags,
+            base: norm(base),
+            baseLabel: base,
+            hash: String(data.hash || "").trim().toLowerCase(),
+            desc: norm(data.desc),
+            all: [name, norm(dir), tags, norm(base)].join(" ¦ "),
+        };
+    }
+
+    const api = { norm, normPath, tokenize, parseQuery, matchQuery, folderMatch, foldersMatch, makeRecord };
+
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = api;
+    }
+    if (typeof document === "undefined") return;
+
+    // ------------------------------------------------------------------ browser side
+
+    const state = {}; // tabFull -> tab state
+    const records = new WeakMap(); // card element -> {key, rec}
+    let installed = false;
+    let origTreeDir = null;
+    let origSearchButton = null;
+    let origSort = {};
+
+    function app() {
+        return typeof gradioApp === "function" ? gradioApp() : document;
+    }
+
+    function opt(key, fallback) {
+        return typeof opts !== "undefined" && opts && opts[key] !== undefined ? opts[key] : fallback;
+    }
+
+    function enabled() {
+        return opt("mfn_enabled", true) !== false;
+    }
+
+    function st(tabFull) {
+        if (!state[tabFull]) {
+            state[tabFull] = {
+                folders: [],
+                bases: new Set(),
+                subfolders: true,
+                index: null,
+                indexVersion: 0,
+                indexLoading: false,
+                indexFetchedAt: 0,
+                refetchedFor: 0,
+                timer: null,
+                lastBar: "",
+            };
+        }
+        return state[tabFull];
+    }
+
+    function splitTabFull(tabFull) {
+        const cut = tabFull.indexOf("_");
+        return { tabname: tabFull.slice(0, cut), extraTab: tabFull.slice(cut + 1) };
+    }
+
+    function loadIndex(tabFull) {
+        const s = st(tabFull);
+        if (s.indexLoading) return;
+        s.indexLoading = true;
+        const extraTab = splitTabFull(tabFull).extraTab;
+        fetch("./model-filter-neo/index?tab=" + encodeURIComponent(extraTab), { cache: "no-store" })
+            .then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.json();
+            })
+            .then(function (data) {
+                s.index = data && data.items ? data.items : {};
+                s.indexVersion++;
+                s.indexFetchedAt = Date.now();
+            })
+            .catch(function (e) {
+                console.warn("[Model-Filter-Neo] index unavailable for " + tabFull + ":", e);
+                s.index = s.index || {};
+                s.indexFetchedAt = Date.now();
+            })
+            .finally(function () {
+                s.indexLoading = false;
+                applyFilter(tabFull, true);
+            });
+    }
+
+    function cardRecord(card, s) {
+        const key = card.dataset.sortPath || "";
+        const cached = records.get(card);
+        if (cached && cached.key === key && cached.v === s.indexVersion) return cached.rec;
+        const terms = card.querySelectorAll(".search_terms");
+        const descEl = card.querySelector(".description");
+        const entry = s.index ? s.index[key] : null;
+        let rel = terms[0] ? terms[0].textContent : "";
+        if (!rel) rel = key.split(/[\\/]/).slice(-3).join("/");
+        const rec = makeRecord(
+            {
+                name: card.dataset.name || "",
+                rel,
+                hash: terms[1] ? terms[1].textContent : "",
+                desc: descEl ? descEl.textContent : "",
+            },
+            entry,
+        );
+        rec.inIndex = !!entry;
+        rec.searchOnly = !!card.querySelector(".search_only");
+        records.set(card, { key, v: s.indexVersion, rec });
+        return rec;
+    }
+
+    function hasQueryText(clauses) {
+        return clauses.some(function (c) {
+            return !c.neg && c.alts.some(function (t) {
+                return t.text.length >= 4;
+            });
+        });
+    }
+
+    function applyFilter(tabFull, force) {
+        const s = st(tabFull);
+        const search = app().querySelector("#" + tabFull + "_extra_search");
+        const cards = app().querySelectorAll("#" + tabFull + "_cards div.card");
+        if (!search) return;
+
+        if (!s.index && !s.indexLoading) loadIndex(tabFull);
+
+        const clauses = parseQuery(search.value);
+        const matchOpt = {
+            anywhere: opt("mfn_match_mode", "Word start") === "Anywhere",
+            description: !!opt("mfn_search_description", false),
+        };
+        const revealHidden = hasQueryText(clauses) || s.folders.some((f) => f.mode !== "exclude");
+        const baseCounts = new Map();
+        let visible = 0;
+        let missing = 0;
+
+        cards.forEach(function (card) {
+            const rec = cardRecord(card, s);
+            if (s.index && !rec.inIndex) missing++;
+            let show = true;
+            if (rec.searchOnly && !revealHidden) show = false;
+            if (show && s.folders.length && !foldersMatch(rec.dir, s.folders, s.subfolders)) show = false;
+            if (show && clauses.length && !matchQuery(rec, clauses, matchOpt)) show = false;
+            // Base model chips count what the other filters leave, so they never offer a dead end.
+            if (show) {
+                const label = rec.baseLabel || "?";
+                baseCounts.set(label, (baseCounts.get(label) || 0) + 1);
+            }
+            if (show && s.bases.size && !s.bases.has(rec.baseLabel || "?")) show = false;
+            card.classList.toggle("hidden", !show);
+            if (show) visible++;
+        });
+
+        // New files after a Refresh: fetch the index again, at most once a minute.
+        if (missing && !s.indexLoading && Date.now() - s.indexFetchedAt > 3000 && Date.now() - s.refetchedFor > 60000) {
+            s.refetchedFor = Date.now();
+            s.index = null;
+            loadIndex(tabFull);
+        }
+
+        markFolders(tabFull);
+        renderBar(tabFull, visible, cards.length, baseCounts);
+
+        const sort = origSort[tabFull] || (typeof extraNetworksApplySort !== "undefined" ? extraNetworksApplySort[tabFull] : null);
+        if (sort) sort(force);
+    }
+
+    function scheduleFilter(tabFull) {
+        const s = st(tabFull);
+        clearTimeout(s.timer);
+        s.timer = setTimeout(function () {
+            applyFilter(tabFull, false);
+        }, 70);
+    }
+
+    // ------------------------------------------------------------------ folders
+
+    function toggleFolder(tabFull, path, mode, additive, label) {
+        const s = st(tabFull);
+        const existing = s.folders.find((f) => f.path === path);
+        if (additive) {
+            if (existing && existing.mode === mode) s.folders = s.folders.filter((f) => f !== existing);
+            else if (existing) existing.mode = mode;
+            else s.folders.push({ path, mode, label });
+        } else if (s.folders.length === 1 && existing && existing.mode === mode) {
+            s.folders = [];
+        } else {
+            s.folders = [{ path, mode, label }];
+        }
+    }
+
+    function folderMode(s, path) {
+        const f = s.folders.find((x) => x.path === path);
+        return f ? f.mode : "";
+    }
+
+    function markFolders(tabFull) {
+        const s = st(tabFull);
+        app()
+            .querySelectorAll("#" + tabFull + "_tree .tree-list-content-dir")
+            .forEach(function (btn) {
+                delete btn.dataset.selected;
+                const mode = folderMode(s, normPath(btn.dataset.path));
+                if (mode) btn.dataset.mfn = mode;
+                else delete btn.dataset.mfn;
+            });
+        app()
+            .querySelectorAll("#" + tabFull + "_dirs button")
+            .forEach(function (btn) {
+                const mode = btn.classList.contains("search-all")
+                    ? s.folders.length
+                        ? ""
+                        : "include"
+                    : folderMode(s, "*/" + normPath(btn.textContent));
+                if (mode) btn.dataset.mfn = mode;
+                else delete btn.dataset.mfn;
+            });
+    }
+
+    function expand(ul, btn, open) {
+        if (!ul) return;
+        const isOpen = !ul.hasAttribute("hidden");
+        if (open === isOpen) return;
+        if (open) {
+            ul.removeAttribute("hidden");
+            btn.dataset.expanded = "";
+        } else {
+            ul.setAttribute("hidden", "");
+            delete btn.dataset.expanded;
+        }
+    }
+
+    function onTreeDirClick(event, btn, tabname, extraTab) {
+        if (!enabled()) return origTreeDir.apply(this, arguments);
+        const tabFull = tabname + "_" + extraTab;
+        const ul = btn.nextElementSibling;
+        if (event.target.closest(".tree-list-item-action--leading, .tree-list-item-action-chevron")) {
+            expand(ul, btn, ul ? ul.hasAttribute("hidden") : false);
+            return;
+        }
+        const path = normPath(btn.dataset.path);
+        const additive = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+        toggleFolder(tabFull, path, event.altKey ? "exclude" : "include", additive, String(btn.dataset.path || "").split(/[\\/]/).pop());
+        if (folderMode(st(tabFull), path) === "include") expand(ul, btn, true);
+        applyFilter(tabFull, true);
+    }
+
+    function onDirButtonClick(tabname, extraTab, event) {
+        if (!enabled()) return origSearchButton.apply(this, arguments);
+        const tabFull = tabname + "_" + extraTab;
+        const btn = event.target.closest("button") || event.target;
+        if (btn.classList.contains("search-all")) {
+            st(tabFull).folders = [];
+        } else {
+            const additive = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+            const text = btn.textContent.trim().replace(/[\\/]+$/, "");
+            toggleFolder(tabFull, "*/" + normPath(text), event.altKey ? "exclude" : "include", additive, text.split(/[\\/]/).pop());
+        }
+        applyFilter(tabFull, true);
+    }
+
+    // ------------------------------------------------------------------ filter bar
+
+    const HELP = [
+        "flux dev — every word must match (start of a word; _ - . count as spaces)",
+        '"blue hair" — exact words in this order',
+        "-style — exclude",
+        "anime | manga — either one",
+        "*flux — anywhere inside a word",
+        "name: folder: tag: base: hash: desc: — one field only, e.g. tag:\"blue hair\"",
+        "",
+        "Folders: click = only this one, Ctrl+click = add, Alt+click = exclude",
+        "Base chips: click to filter, Ctrl+click to add more",
+    ].join("\n");
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+    }
+
+    function renderBar(tabFull, visible, total, baseCounts) {
+        if (!opt("mfn_show_bar", true)) return;
+        const pane = app().querySelector("#" + tabFull + "_pane");
+        if (!pane) return;
+        const s = st(tabFull);
+        let bar = pane.querySelector(":scope > .mfn-bar");
+        if (!bar) {
+            bar = document.createElement("div");
+            bar.className = "mfn-bar";
+            bar.dataset.tab = tabFull;
+            bar.addEventListener("click", onBarClick);
+            pane.insertBefore(bar, pane.firstChild);
+            s.lastBar = "";
+        }
+
+        const parts = [];
+        parts.push('<span class="mfn-count" title="Shown / total">' + visible + " / " + total + "</span>");
+
+        s.folders.forEach(function (f, i) {
+            const label = f.label || f.path.replace(/^\*\//, "").split("/").pop() || f.path;
+            parts.push(
+                '<button class="mfn-chip mfn-folder' + (f.mode === "exclude" ? " mfn-exclude" : "") + '" data-act="rm-folder" data-i="' + i + '" title="' + esc(f.path.replace(/^\*\//, "") + (f.mode === "exclude" ? " (excluded)" : "") + " — click to remove") + '">' + (f.mode === "exclude" ? "not " : "") + esc(label) + " ×</button>",
+            );
+        });
+        if (s.folders.length) {
+            parts.push('<label class="mfn-sub" title="Include models in subfolders"><input type="checkbox" data-act="subfolders"' + (s.subfolders ? " checked" : "") + "> subfolders</label>");
+        }
+
+        const labels = new Set(baseCounts.keys());
+        s.bases.forEach((b) => labels.add(b));
+        const sorted = Array.from(labels).sort(function (a, b) {
+            if (a === "?") return 1;
+            if (b === "?") return -1;
+            return (baseCounts.get(b) || 0) - (baseCounts.get(a) || 0) || a.localeCompare(b);
+        });
+        if (sorted.length > 1 || s.bases.size) {
+            parts.push('<span class="mfn-sep"></span>');
+            sorted.forEach(function (b) {
+                const on = s.bases.has(b);
+                parts.push(
+                    '<button class="mfn-chip mfn-base' + (on ? " mfn-on" : "") + '" data-act="base" data-base="' + esc(b) + '" title="' + (b === "?" ? "Base model unknown" : esc(b)) + '">' + esc(b) + ' <span class="mfn-n">' + (baseCounts.get(b) || 0) + "</span></button>",
+                );
+            });
+        }
+
+        const search = app().querySelector("#" + tabFull + "_extra_search");
+        const active = s.folders.length || s.bases.size || (search && search.value.trim());
+        parts.push('<span class="mfn-grow"></span>');
+        if (s.indexLoading) parts.push('<span class="mfn-loading" title="Reading model names, tags and base models">indexing…</span>');
+        if (active) parts.push('<button class="mfn-chip mfn-clear" data-act="clear" title="Clear search, folders and base models">clear</button>');
+        parts.push('<span class="mfn-help" title="' + esc(HELP) + '">?</span>');
+
+        const html = parts.join("");
+        if (html !== s.lastBar) {
+            bar.innerHTML = html;
+            s.lastBar = html;
+        }
+    }
+
+    function onBarClick(event) {
+        const bar = event.currentTarget;
+        const tabFull = bar.dataset.tab;
+        const s = st(tabFull);
+        const el = event.target.closest("[data-act]");
+        if (!el) return;
+        const act = el.dataset.act;
+        if (act === "rm-folder") {
+            s.folders.splice(parseInt(el.dataset.i, 10), 1);
+        } else if (act === "subfolders") {
+            s.subfolders = el.checked;
+        } else if (act === "base") {
+            const b = el.dataset.base;
+            const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+            if (additive) {
+                if (s.bases.has(b)) s.bases.delete(b);
+                else s.bases.add(b);
+            } else if (s.bases.size === 1 && s.bases.has(b)) {
+                s.bases.clear();
+            } else {
+                s.bases = new Set([b]);
+            }
+        } else if (act === "clear") {
+            s.folders = [];
+            s.bases.clear();
+            const search = app().querySelector("#" + tabFull + "_extra_search");
+            if (search) search.value = "";
+        } else {
+            return;
+        }
+        applyFilter(tabFull, true);
+    }
+
+    // ------------------------------------------------------------------ install
+
+    function onSearchInput(event) {
+        if (!enabled()) return;
+        const target = event.composedPath ? event.composedPath()[0] : event.target;
+        if (!target || !target.id || !/_extra_search$/.test(target.id)) return;
+        // Keep Forge's own substring filter from running on top of ours.
+        event.stopImmediatePropagation();
+        scheduleFilter(target.id.replace(/_extra_search$/, ""));
+    }
+
+    function install() {
+        if (installed || !enabled()) return true;
+        if (typeof extraNetworksApplyFilter === "undefined" || !Object.keys(extraNetworksApplyFilter).length) return false;
+        installed = true;
+
+        document.addEventListener("input", onSearchInput, true);
+
+        if (typeof window.extraNetworksTreeProcessDirectoryClick === "function") {
+            origTreeDir = window.extraNetworksTreeProcessDirectoryClick;
+            window.extraNetworksTreeProcessDirectoryClick = onTreeDirClick;
+        }
+        if (typeof window.extraNetworksSearchButton === "function") {
+            origSearchButton = window.extraNetworksSearchButton;
+            window.extraNetworksSearchButton = onDirButtonClick;
+        }
+
+        Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
+            if (typeof extraNetworksApplySort !== "undefined") origSort[tabFull] = extraNetworksApplySort[tabFull];
+            extraNetworksApplyFilter[tabFull] = function (force) {
+                applyFilter(tabFull, force);
+            };
+            // Forge leaves the folder path it typed into the box; start clean.
+            applyFilter(tabFull, true);
+        });
+
+        document.body.classList.add("mfn-active");
+        return true;
+    }
+
+    function tryInstall(attempt) {
+        if (install() || attempt > 120) return;
+        setTimeout(function () {
+            tryInstall(attempt + 1);
+        }, 500);
+    }
+
+    if (typeof uiAfterScriptsCallbacks !== "undefined") {
+        uiAfterScriptsCallbacks.push(function () {
+            tryInstall(0);
+        });
+    }
+    if (typeof onUiLoaded === "function") {
+        onUiLoaded(function () {
+            tryInstall(0);
+        });
+    }
+
+    window.modelFilterNeo = { api, state, applyFilter, install };
+})();

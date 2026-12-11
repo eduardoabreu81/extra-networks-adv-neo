@@ -1,0 +1,123 @@
+/* Model Filter Neo - filter bar and folder markers. Colors follow the active theme. */
+
+.mfn-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 4px 2px 8px;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.mfn-count {
+    color: var(--body-text-color-subdued);
+    font-variant-numeric: tabular-nums;
+    margin-right: 4px;
+}
+
+.mfn-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color-primary);
+    background: var(--background-fill-secondary);
+    color: var(--body-text-color);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.mfn-chip:hover {
+    border-color: var(--color-accent, var(--primary-500));
+}
+
+.mfn-chip .mfn-n {
+    color: var(--body-text-color-subdued);
+    font-variant-numeric: tabular-nums;
+}
+
+.mfn-chip.mfn-on,
+.mfn-chip.mfn-folder {
+    background: color-mix(in srgb, var(--color-accent, var(--primary-500)) 28%, transparent);
+    border-color: var(--color-accent, var(--primary-500));
+    color: var(--body-text-color);
+}
+
+.mfn-chip.mfn-on .mfn-n {
+    color: inherit;
+    opacity: 0.8;
+}
+
+.mfn-chip.mfn-folder.mfn-exclude {
+    background: transparent;
+    color: var(--error-text-color, #e5484d);
+    border-color: var(--error-text-color, #e5484d);
+}
+
+.mfn-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--body-text-color-subdued);
+    cursor: pointer;
+}
+
+.mfn-sep {
+    width: 1px;
+    align-self: stretch;
+    background: var(--border-color-primary);
+    margin: 0 2px;
+}
+
+.mfn-grow {
+    flex: 1;
+}
+
+.mfn-loading {
+    color: var(--body-text-color-subdued);
+    font-style: italic;
+}
+
+.mfn-clear {
+    background: transparent;
+}
+
+.mfn-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color-primary);
+    color: var(--body-text-color-subdued);
+    cursor: help;
+}
+
+/* Folder selection in the tree and in the folder buttons */
+.mfn-active .tree-list-content-dir[data-mfn="include"] {
+    background: color-mix(in srgb, var(--color-accent, var(--primary-500)) 22%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent, var(--primary-500));
+}
+
+.mfn-active .tree-list-content-dir[data-mfn="exclude"] {
+    box-shadow: inset 3px 0 0 var(--error-text-color, #e5484d);
+    opacity: 0.6;
+}
+
+.mfn-active .tree-list-content-dir[data-mfn="exclude"] .tree-list-item-label {
+    text-decoration: line-through;
+}
+
+.mfn-active .extra-network-dirs button[data-mfn="include"] {
+    border-color: var(--color-accent, var(--primary-500));
+    box-shadow: inset 0 0 0 1px var(--color-accent, var(--primary-500));
+}
+
+.mfn-active .extra-network-dirs button[data-mfn="exclude"] {
+    text-decoration: line-through;
+    opacity: 0.6;
+}

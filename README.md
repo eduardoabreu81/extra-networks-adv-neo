@@ -1,9 +1,9 @@
-# 🔎 Model Filter Neo
+# 🔎 Extra Networks Advanced
 
 <div align="center">
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
-[![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/sd-model-filter-neo)
+[![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -39,7 +39,9 @@ folder click just types the folder path into the search box. So:
 - short words hit the hash by chance (`a1`, `f8`);
 - a LoRA saved as `1.safetensors` or a UUID can only be found by that name.
 
-Model Filter Neo replaces that filter. Everything else (sorting, tree view, cards, refresh) stays Forge's.
+Extra Networks Advanced replaces that filter. Everything else (sorting, tree view, cards, refresh) stays Forge's.
+Turn it off in Settings and Forge's own filter is back on the spot; add `ena_enabled` to
+**Settings → User interface → Quicksettings list** for an on/off switch in the top bar.
 
 ## 🔤 Search syntax
 
@@ -81,7 +83,7 @@ Illustrious and NoobAI keep their own chips. **?** is for models without base mo
 
 ## 🧾 What gets indexed
 
-On first use of a tab, the extension asks the server for an index of that tab (`/model-filter-neo/index`),
+On first use of a tab, the extension asks the server for an index of that tab (`/extra-networks-adv/index`),
 built from data already next to your models:
 
 | Source | Used for |
@@ -97,16 +99,16 @@ when it or its sidecar files change. After a **Refresh** that adds models, the i
 
 1. Open Forge Neo WebUI
 2. Go to **Extensions** → **Install from URL**
-3. Paste: `https://github.com/eduardoabreu81/sd-model-filter-neo`
+3. Paste: `https://github.com/eduardoabreu81/extra-networks-adv-neo`
 4. Click **Install** and restart the WebUI (the index route is registered at startup)
 
 ## ⚙️ Settings
 
-**Settings → Model Filter Neo**
+**Settings → Extra Networks Advanced**
 
 | Setting | Default | |
 |---|---|---|
-| Enable Model Filter Neo | on | off gives back Forge's own filter (Reload UI) |
+| Enable Extra Networks Advanced | on | off gives back Forge's own filter, right away (no reload) |
 | Plain words match | Word start | *Anywhere* behaves like Forge's substring search |
 | Plain words also search the card description | off | `desc:` always does |
 | Index the top training tags from LoRA metadata | on | used by `tag:` and plain words |
@@ -120,7 +122,7 @@ python tests/test_index.py        # base model normalization and index entries
 python tests/test_index.py <dir>  # also index a real LoRA folder and print a sample
 ```
 
-The query engine in `javascript/model_filter_neo.js` has no DOM dependency and is exported for
+The query engine in `javascript/extra_networks_adv.js` has no DOM dependency and is exported for
 Node, so the tests run without a browser.
 
 ## 📄 License

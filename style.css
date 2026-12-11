@@ -1,6 +1,6 @@
-/* Model Filter Neo - filter bar and folder markers. Colors follow the active theme. */
+/* Extra Networks Advanced - filter bar and folder markers. Colors follow the active theme. */
 
-.mfn-bar {
+.ena-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -10,13 +10,13 @@
     line-height: 1.2;
 }
 
-.mfn-count {
+.ena-count {
     color: var(--body-text-color-subdued);
     font-variant-numeric: tabular-nums;
     margin-right: 4px;
 }
 
-.mfn-chip {
+.ena-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -30,34 +30,34 @@
     white-space: nowrap;
 }
 
-.mfn-chip:hover {
+.ena-chip:hover {
     border-color: var(--color-accent, var(--primary-500));
 }
 
-.mfn-chip .mfn-n {
+.ena-chip .ena-n {
     color: var(--body-text-color-subdued);
     font-variant-numeric: tabular-nums;
 }
 
-.mfn-chip.mfn-on,
-.mfn-chip.mfn-folder {
+.ena-chip.ena-on,
+.ena-chip.ena-folder {
     background: color-mix(in srgb, var(--color-accent, var(--primary-500)) 28%, transparent);
     border-color: var(--color-accent, var(--primary-500));
     color: var(--body-text-color);
 }
 
-.mfn-chip.mfn-on .mfn-n {
+.ena-chip.ena-on .ena-n {
     color: inherit;
     opacity: 0.8;
 }
 
-.mfn-chip.mfn-folder.mfn-exclude {
+.ena-chip.ena-folder.ena-exclude {
     background: transparent;
     color: var(--error-text-color, #e5484d);
     border-color: var(--error-text-color, #e5484d);
 }
 
-.mfn-sub {
+.ena-sub {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -65,27 +65,27 @@
     cursor: pointer;
 }
 
-.mfn-sep {
+.ena-sep {
     width: 1px;
     align-self: stretch;
     background: var(--border-color-primary);
     margin: 0 2px;
 }
 
-.mfn-grow {
+.ena-grow {
     flex: 1;
 }
 
-.mfn-loading {
+.ena-loading {
     color: var(--body-text-color-subdued);
     font-style: italic;
 }
 
-.mfn-clear {
+.ena-clear {
     background: transparent;
 }
 
-.mfn-help {
+.ena-help {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -98,26 +98,26 @@
 }
 
 /* Folder selection in the tree and in the folder buttons */
-.mfn-active .tree-list-content-dir[data-mfn="include"] {
+.ena-active .tree-list-content-dir[data-ena="include"] {
     background: color-mix(in srgb, var(--color-accent, var(--primary-500)) 22%, transparent);
     box-shadow: inset 3px 0 0 var(--color-accent, var(--primary-500));
 }
 
-.mfn-active .tree-list-content-dir[data-mfn="exclude"] {
+.ena-active .tree-list-content-dir[data-ena="exclude"] {
     box-shadow: inset 3px 0 0 var(--error-text-color, #e5484d);
     opacity: 0.6;
 }
 
-.mfn-active .tree-list-content-dir[data-mfn="exclude"] .tree-list-item-label {
+.ena-active .tree-list-content-dir[data-ena="exclude"] .tree-list-item-label {
     text-decoration: line-through;
 }
 
-.mfn-active .extra-network-dirs button[data-mfn="include"] {
+.ena-active .extra-network-dirs button[data-ena="include"] {
     border-color: var(--color-accent, var(--primary-500));
     box-shadow: inset 0 0 0 1px var(--color-accent, var(--primary-500));
 }
 
-.mfn-active .extra-network-dirs button[data-mfn="exclude"] {
+.ena-active .extra-network-dirs button[data-ena="exclude"] {
     text-decoration: line-through;
     opacity: 0.6;
 }

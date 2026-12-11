@@ -1,5 +1,5 @@
 /*
- * Model Filter Neo - a precise search and folder filter for the Forge Neo Extra Networks.
+ * Extra Networks Advanced - a precise search and folder filter for the Forge Neo Extra Networks.
  *
  * Forge's own filter matches every space-separated word as a substring of
  * "relative path + hash + description", and a folder click just types the folder path
@@ -249,6 +249,8 @@
     let origTreeDir = null;
     let origSearchButton = null;
     let origSort = {};
+    const origFilter = {};
+    let active = false;
 
     function app() {
         return typeof gradioApp === "function" ? gradioApp() : document;
@@ -259,7 +261,7 @@
     }
 
     function enabled() {
-        return opt("mfn_enabled", true) !== false;
+        return opt("ena_enabled", true) !== false;
     }
 
     function st(tabFull) {
@@ -290,7 +292,7 @@
         if (s.indexLoading) return;
         s.indexLoading = true;
         const extraTab = splitTabFull(tabFull).extraTab;
-        fetch("./model-filter-neo/index?tab=" + encodeURIComponent(extraTab), { cache: "no-store" })
+        fetch("./extra-networks-adv/index?tab=" + encodeURIComponent(extraTab), { cache: "no-store" })
             .then(function (r) {
                 if (!r.ok) throw new Error("HTTP " + r.status);
                 return r.json();
@@ -301,7 +303,7 @@
                 s.indexFetchedAt = Date.now();
             })
             .catch(function (e) {
-                console.warn("[Model-Filter-Neo] index unavailable for " + tabFull + ":", e);
+                console.warn("[Extra-Networks-Adv] index unavailable for " + tabFull + ":", e);
                 s.index = s.index || {};
                 s.indexFetchedAt = Date.now();
             })
@@ -344,6 +346,7 @@
     }
 
     function applyFilter(tabFull, force) {
+        if (!active) return;
         const s = st(tabFull);
         const search = app().querySelector("#" + tabFull + "_extra_search");
         const cards = app().querySelectorAll("#" + tabFull + "_cards div.card");
@@ -353,8 +356,8 @@
 
         const clauses = parseQuery(search.value);
         const matchOpt = {
-            anywhere: opt("mfn_match_mode", "Word start") === "Anywhere",
-            description: !!opt("mfn_search_description", false),
+            anywhere: opt("ena_match_mode", "Word start") === "Anywhere",
+            description: !!opt("ena_search_description", false),
         };
         const revealHidden = hasQueryText(clauses) || s.folders.some((f) => f.mode !== "exclude");
         const baseCounts = new Map();
@@ -428,8 +431,8 @@
             .forEach(function (btn) {
                 delete btn.dataset.selected;
                 const mode = folderMode(s, normPath(btn.dataset.path));
-                if (mode) btn.dataset.mfn = mode;
-                else delete btn.dataset.mfn;
+                if (mode) btn.dataset.ena = mode;
+                else delete btn.dataset.ena;
             });
         app()
             .querySelectorAll("#" + tabFull + "_dirs button")
@@ -439,8 +442,8 @@
                         ? ""
                         : "include"
                     : folderMode(s, "*/" + normPath(btn.textContent));
-                if (mode) btn.dataset.mfn = mode;
-                else delete btn.dataset.mfn;
+                if (mode) btn.dataset.ena = mode;
+                else delete btn.dataset.ena;
             });
     }
 
@@ -507,14 +510,14 @@
     }
 
     function renderBar(tabFull, visible, total, baseCounts) {
-        if (!opt("mfn_show_bar", true)) return;
+        if (!opt("ena_show_bar", true)) return;
         const pane = app().querySelector("#" + tabFull + "_pane");
         if (!pane) return;
         const s = st(tabFull);
-        let bar = pane.querySelector(":scope > .mfn-bar");
+        let bar = pane.querySelector(":scope > .ena-bar");
         if (!bar) {
             bar = document.createElement("div");
-            bar.className = "mfn-bar";
+            bar.className = "ena-bar";
             bar.dataset.tab = tabFull;
             bar.addEventListener("click", onBarClick);
             pane.insertBefore(bar, pane.firstChild);
@@ -522,16 +525,16 @@
         }
 
         const parts = [];
-        parts.push('<span class="mfn-count" title="Shown / total">' + visible + " / " + total + "</span>");
+        parts.push('<span class="ena-count" title="Shown / total">' + visible + " / " + total + "</span>");
 
         s.folders.forEach(function (f, i) {
             const label = f.label || f.path.replace(/^\*\//, "").split("/").pop() || f.path;
             parts.push(
-                '<button class="mfn-chip mfn-folder' + (f.mode === "exclude" ? " mfn-exclude" : "") + '" data-act="rm-folder" data-i="' + i + '" title="' + esc(f.path.replace(/^\*\//, "") + (f.mode === "exclude" ? " (excluded)" : "") + " — click to remove") + '">' + (f.mode === "exclude" ? "not " : "") + esc(label) + " ×</button>",
+                '<button class="ena-chip ena-folder' + (f.mode === "exclude" ? " ena-exclude" : "") + '" data-act="rm-folder" data-i="' + i + '" title="' + esc(f.path.replace(/^\*\//, "") + (f.mode === "exclude" ? " (excluded)" : "") + " — click to remove") + '">' + (f.mode === "exclude" ? "not " : "") + esc(label) + " ×</button>",
             );
         });
         if (s.folders.length) {
-            parts.push('<label class="mfn-sub" title="Include models in subfolders"><input type="checkbox" data-act="subfolders"' + (s.subfolders ? " checked" : "") + "> subfolders</label>");
+            parts.push('<label class="ena-sub" title="Include models in subfolders"><input type="checkbox" data-act="subfolders"' + (s.subfolders ? " checked" : "") + "> subfolders</label>");
         }
 
         const labels = new Set(baseCounts.keys());
@@ -542,21 +545,21 @@
             return (baseCounts.get(b) || 0) - (baseCounts.get(a) || 0) || a.localeCompare(b);
         });
         if (sorted.length > 1 || s.bases.size) {
-            parts.push('<span class="mfn-sep"></span>');
+            parts.push('<span class="ena-sep"></span>');
             sorted.forEach(function (b) {
                 const on = s.bases.has(b);
                 parts.push(
-                    '<button class="mfn-chip mfn-base' + (on ? " mfn-on" : "") + '" data-act="base" data-base="' + esc(b) + '" title="' + (b === "?" ? "Base model unknown" : esc(b)) + '">' + esc(b) + ' <span class="mfn-n">' + (baseCounts.get(b) || 0) + "</span></button>",
+                    '<button class="ena-chip ena-base' + (on ? " ena-on" : "") + '" data-act="base" data-base="' + esc(b) + '" title="' + (b === "?" ? "Base model unknown" : esc(b)) + '">' + esc(b) + ' <span class="ena-n">' + (baseCounts.get(b) || 0) + "</span></button>",
                 );
             });
         }
 
         const search = app().querySelector("#" + tabFull + "_extra_search");
         const active = s.folders.length || s.bases.size || (search && search.value.trim());
-        parts.push('<span class="mfn-grow"></span>');
-        if (s.indexLoading) parts.push('<span class="mfn-loading" title="Reading model names, tags and base models">indexing…</span>');
-        if (active) parts.push('<button class="mfn-chip mfn-clear" data-act="clear" title="Clear search, folders and base models">clear</button>');
-        parts.push('<span class="mfn-help" title="' + esc(HELP) + '">?</span>');
+        parts.push('<span class="ena-grow"></span>');
+        if (s.indexLoading) parts.push('<span class="ena-loading" title="Reading model names, tags and base models">indexing…</span>');
+        if (active) parts.push('<button class="ena-chip ena-clear" data-act="clear" title="Clear search, folders and base models">clear</button>');
+        parts.push('<span class="ena-help" title="' + esc(HELP) + '">?</span>');
 
         const html = parts.join("");
         if (html !== s.lastBar) {
@@ -609,8 +612,44 @@
         scheduleFilter(target.id.replace(/_extra_search$/, ""));
     }
 
+    function forEachTab(fn) {
+        Object.keys(origFilter).forEach(fn);
+    }
+
+    /** Turns the advanced filter on or off without a reload; Forge's own filter takes over when off. */
+    function setActive(on) {
+        active = on;
+        document.body.classList.toggle("ena-active", on);
+        if (on) {
+            forEachTab(function (tabFull) {
+                applyFilter(tabFull, true);
+            });
+            return;
+        }
+        document.querySelectorAll(".ena-bar").forEach(function (bar) {
+            bar.remove();
+        });
+        document.querySelectorAll("[data-ena]").forEach(function (el) {
+            delete el.dataset.ena;
+        });
+        // Forge's filter applies one tab's search to the cards of every tab of txt2img/img2img,
+        // so the tab on screen has to run last.
+        const shown = function (tabFull) {
+            const btn = document.getElementById(tabFull + "-button");
+            return btn && btn.getAttribute("aria-selected") === "true" ? 1 : 0;
+        };
+        Object.keys(origFilter)
+            .sort(function (a, b) {
+                return shown(a) - shown(b);
+            })
+            .forEach(function (tabFull) {
+                st(tabFull).lastBar = "";
+                origFilter[tabFull](true);
+            });
+    }
+
     function install() {
-        if (installed || !enabled()) return true;
+        if (installed) return true;
         if (typeof extraNetworksApplyFilter === "undefined" || !Object.keys(extraNetworksApplyFilter).length) return false;
         installed = true;
 
@@ -626,15 +665,22 @@
         }
 
         Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
+            origFilter[tabFull] = extraNetworksApplyFilter[tabFull];
             if (typeof extraNetworksApplySort !== "undefined") origSort[tabFull] = extraNetworksApplySort[tabFull];
             extraNetworksApplyFilter[tabFull] = function (force) {
-                applyFilter(tabFull, force);
+                if (enabled()) applyFilter(tabFull, force);
+                else origFilter[tabFull](force);
             };
-            // Forge leaves the folder path it typed into the box; start clean.
-            applyFilter(tabFull, true);
         });
 
-        document.body.classList.add("mfn-active");
+        // The on/off setting applies live: Settings -> Apply, or a Quicksettings checkbox.
+        if (typeof onOptionsChanged === "function") {
+            onOptionsChanged(function () {
+                if (enabled() !== active) setActive(enabled());
+            });
+        }
+
+        setActive(enabled());
         return true;
     }
 
@@ -656,5 +702,5 @@
         });
     }
 
-    window.modelFilterNeo = { api, state, applyFilter, install };
+    window.extraNetworksAdv = { api, state, applyFilter, install };
 })();

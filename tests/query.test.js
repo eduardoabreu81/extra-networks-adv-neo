@@ -1,6 +1,6 @@
 // Run with: node tests/query.test.js
 const assert = require("assert");
-const { parseQuery, matchQuery, foldersMatch, makeRecord, norm } = require("../javascript/model_filter_neo.js");
+const { parseQuery, matchQuery, foldersMatch, makeRecord, norm } = require("../javascript/extra_networks_adv.js");
 
 let failures = 0;
 function t(name, fn) {

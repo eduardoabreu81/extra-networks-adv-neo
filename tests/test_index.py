@@ -24,18 +24,18 @@ def load_module():
     modules.script_callbacks.on_app_started = lambda f: None
     modules.script_callbacks.on_ui_settings = lambda f: None
     modules.shared.OptionInfo = object
-    modules.shared.opts = types.SimpleNamespace(mfn_training_tags=True)
+    modules.shared.opts = types.SimpleNamespace(ena_training_tags=True)
     modules.ui_extra_networks.extra_pages = []
     sys.modules["modules"] = modules
     sys.modules.setdefault("gradio", types.ModuleType("gradio"))
 
-    spec = importlib.util.spec_from_file_location("mfn", ROOT / "scripts" / "model_filter_neo.py")
+    spec = importlib.util.spec_from_file_location("ena", ROOT / "scripts" / "extra_networks_adv.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-mfn = load_module()
+ena = load_module()
 failures = 0
 
 
@@ -73,9 +73,9 @@ for raw, want in [
     (None, ""),
     ("Some New Model", "Some New Model"),
 ]:
-    check(f"canon_base({raw!r})", mfn.canon_base(raw), want)
+    check(f"canon_base({raw!r})", ena.canon_base(raw), want)
 
-entry = mfn.build_entry(
+entry = ena.build_entry(
     {
         "filename": "/nonexistent/1.safetensors",
         "user_metadata": {"activation text": "a, b", "activation text groups": ["a"], "sd version": "Unknown", "baseModel": "Anima", "modelTags": ["concept"]},
@@ -101,7 +101,7 @@ if len(sys.argv) > 1:
                 user = json.load(open(stem + ".json", encoding="utf-8"))
             except Exception:
                 pass
-        e = mfn.build_entry({"filename": f, "user_metadata": user, "metadata": {}}, False)
+        e = ena.build_entry({"filename": f, "user_metadata": user, "metadata": {}}, False)
         bases[e["b"] or "?"] = bases.get(e["b"] or "?", 0) + 1
         no_name += not e["n"]
         if len(sample) < 4 and e["n"]:

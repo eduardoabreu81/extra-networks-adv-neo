@@ -1,4 +1,4 @@
-"""Model Filter Neo - server side.
+"""Extra Networks Advanced - server side.
 
 The Extra Networks cards only carry the file path, the hash and the description, so a
 LoRA saved as `1.safetensors` can never be found by its Civitai name or trigger words.
@@ -8,7 +8,7 @@ This script exposes a small JSON index per Extra Networks tab with, for each fil
 - t: tags (activation text, trained words, Civitai model tags, top training tags)
 - b: base model, normalized to one label per family ("SDXL", "Flux.1", "Anima"...)
 
-The browser side (javascript/model_filter_neo.js) joins it to the cards by
+The browser side (javascript/extra_networks_adv.js) joins it to the cards by
 `data-sort-path`, which Forge sets to `str(Path(filename)).lower()`.
 """
 
@@ -24,8 +24,8 @@ import gradio as gr
 from modules import script_callbacks, shared, ui_extra_networks
 from modules.shared import OptionInfo
 
-SECTION = ("model_filter_neo", "Model Filter Neo")
-ROUTE = "/model-filter-neo/index"
+SECTION = ("extra_networks_adv", "Extra Networks Advanced")
+ROUTE = "/extra-networks-adv/index"
 MAX_TAGS = 80
 MAX_TRAINING_TAGS = 30
 
@@ -233,7 +233,7 @@ def _page_items(page) -> list[dict]:
                 page.read_user_metadata(item)
         return items
     except Exception as e:
-        print(f"[Model-Filter-Neo] could not list items for {page.extra_networks_tabname}: {e}")
+        print(f"[Extra-Networks-Adv] could not list items for {page.extra_networks_tabname}: {e}")
         return []
 
 
@@ -242,7 +242,7 @@ def build_index(tab: str) -> dict:
     if page is None:
         return {"tab": tab, "items": {}}
 
-    training_tags = bool(getattr(shared.opts, "mfn_training_tags", True))
+    training_tags = bool(getattr(shared.opts, "ena_training_tags", True))
     out = {}
     for item in _page_items(page):
         filename = item.get("filename")
@@ -257,7 +257,7 @@ def build_index(tab: str) -> dict:
             try:
                 entry = build_entry(item, training_tags)
             except Exception as e:
-                print(f"[Model-Filter-Neo] index error for {filename}: {e}")
+                print(f"[Extra-Networks-Adv] index error for {filename}: {e}")
                 continue
             with _lock:
                 _cache[filename] = (sig, entry)
@@ -275,29 +275,29 @@ def on_app_started(_demo, app):
 
 def on_ui_settings():
     options = {
-        "mfn_enabled": OptionInfo(
+        "ena_enabled": OptionInfo(
             True,
-            "Enable Model Filter Neo (replaces the Extra Networks search and folder filter)",
+            "Enable Extra Networks Advanced (replaces the Extra Networks search and folder filter)",
             section=SECTION,
-        ).needs_reload_ui(),
-        "mfn_match_mode": OptionInfo(
+        ).info("applies right away; add ena_enabled to the Quicksettings list for an on/off switch in the top bar"),
+        "ena_match_mode": OptionInfo(
             "Word start",
             "Plain words match",
             gr.Radio,
             {"choices": ["Word start", "Anywhere"]},
             section=SECTION,
         ).info("Word start: 'flux' finds 'flux_dev' but not 'superflux'. Prefix a word with * to match anywhere"),
-        "mfn_search_description": OptionInfo(
+        "ena_search_description": OptionInfo(
             False,
             "Plain words also search the card description",
             section=SECTION,
         ).info("desc: always searches it"),
-        "mfn_training_tags": OptionInfo(
+        "ena_training_tags": OptionInfo(
             True,
             "Index the top training tags from LoRA metadata for tag: searches",
             section=SECTION,
         ),
-        "mfn_show_bar": OptionInfo(
+        "ena_show_bar": OptionInfo(
             True,
             "Show the filter bar (result count, folder and base model chips)",
             section=SECTION,

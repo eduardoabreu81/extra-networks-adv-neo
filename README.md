@@ -106,9 +106,9 @@ The index is kept in memory and rebuilt for a file when it or its side files cha
 ## 🧪 Development
 
 ```bash
-node tests/query.test.js          # search syntax and folder matching
-python tests/test_index.py        # base model names and index entries
-python tests/test_index.py <dir>  # also index a real LoRA folder and print a sample
+pytest tests                      # base model names, index entries and (with Node) the search engine
+node tests/query.test.js          # search syntax and folder matching only
+python tests/test_index.py <dir>  # index a real LoRA folder and print a sample
 ```
 
 ## 🙏 Credits

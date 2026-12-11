@@ -1,15 +1,19 @@
-"""Tests for the server-side index, outside Forge.
+"""Tests for the server-side index and the search engine, outside Forge.
 
-    python tests/test_index.py                  # unit tests
-    python tests/test_index.py <lora folder>    # also index real files and print a sample
+    pytest tests                                # everything (the search tests need Node)
+    python tests/test_index.py <lora folder>    # index real files and print a sample
 """
 
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
 import types
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -36,63 +40,84 @@ def load_module():
 
 
 ena = load_module()
-failures = 0
 
 
-def check(name, got, want):
-    global failures
-    ok = got == want
-    failures += not ok
-    print(("ok   " if ok else "FAIL ") + f"{name}: {got!r}" + ("" if ok else f" (want {want!r})"))
-
-
-for raw, want in [
-    ("xl", "SDXL"),
-    ("anima", "Anima"),
-    ("qwen21", "Qwen-Image 2.1"),
-    ("SDXL 1.0", "SDXL"),
-    ("SD 1.5", "SD 1.x"),
-    ("sd_v1", "SD 1.x"),
-    ("sdxl_base_v1-0", "SDXL"),
-    ("stable-diffusion-xl-v1-base/lora", "SDXL"),
-    ("stable-diffusion-v1/lora", "SD 1.x"),
-    ("flux-1-dev/lora", "Flux.1"),
-    ("Flux.1 D", "Flux.1"),
-    ("Flux.2 Klein 9B", "Flux.2"),
-    ("Pony", "Pony"),
-    ("Illustrious", "Illustrious"),
-    ("NoobAI", "NoobAI"),
-    ("Qwen", "Qwen-Image"),
-    ("ZImageTurbo", "Z-Image"),
-    ("Z-Image Turbo", "Z-Image"),
-    ("Wan Video 2.2 T2V-A14B", "Wan"),
-    ("Animagine XL", "SDXL"),
-    ("SdVersion.SDXL", "SDXL"),
-    ("Unknown", ""),
-    ("", ""),
-    (None, ""),
-    ("Some New Model", "Some New Model"),
-]:
-    check(f"canon_base({raw!r})", ena.canon_base(raw), want)
-
-entry = ena.build_entry(
-    {
-        "filename": "/nonexistent/1.safetensors",
-        "user_metadata": {"activation text": "a, b", "activation text groups": ["a"], "sd version": "Unknown", "baseModel": "Anima", "modelTags": ["concept"]},
-        "metadata": {"ss_output_name": "my_lora", "ss_tag_frequency": {"ds": {"blue hair": 5, "1girl": 9}}},
-    },
-    True,
+@pytest.mark.parametrize(
+    "raw, want",
+    [
+        ("xl", "SDXL"),
+        ("anima", "Anima"),
+        ("qwen21", "Qwen-Image 2.1"),
+        ("SDXL 1.0", "SDXL"),
+        ("SD 1.5", "SD 1.x"),
+        ("sd_v1", "SD 1.x"),
+        ("sdxl_base_v1-0", "SDXL"),
+        ("stable-diffusion-xl-v1-base/lora", "SDXL"),
+        ("stable-diffusion-v1/lora", "SD 1.x"),
+        ("flux-1-dev/lora", "Flux.1"),
+        ("Flux.1 D", "Flux.1"),
+        ("Flux.2 Klein 9B", "Flux.2"),
+        ("Pony", "Pony"),
+        ("Illustrious", "Illustrious"),
+        ("NoobAI", "NoobAI"),
+        ("Qwen", "Qwen-Image"),
+        ("ZImageTurbo", "Z-Image"),
+        ("Z-Image Turbo", "Z-Image"),
+        ("Wan Video 2.2 T2V-A14B", "Wan"),
+        ("Animagine XL", "SDXL"),
+        ("SdVersion.SDXL", "SDXL"),
+        ("Unknown", ""),
+        ("", ""),
+        (None, ""),
+        ("Some New Model", "Some New Model"),
+    ],
 )
-check("entry names", entry["n"], ["my_lora"])
-check("entry tags (deduped, training tags last)", entry["t"], ["a", "b", "concept", "1girl", "blue hair"])
-check("entry base from baseModel when sd version is Unknown", entry["b"], "Anima")
+def test_canon_base(raw, want):
+    assert ena.canon_base(raw) == want
 
-if len(sys.argv) > 1:
-    folder = sys.argv[1]
-    files = [str(p) for p in Path(folder).rglob("*.safetensors")]
-    bases = {}
-    no_name = 0
-    sample = []
+
+def test_build_entry():
+    entry = ena.build_entry(
+        {
+            "filename": "/nonexistent/1.safetensors",
+            "user_metadata": {
+                "activation text": "a, b",
+                "activation text groups": ["a"],
+                "sd version": "Unknown",
+                "baseModel": "Anima",
+                "modelTags": ["concept"],
+            },
+            "metadata": {"ss_output_name": "my_lora", "ss_tag_frequency": {"ds": {"blue hair": 5, "1girl": 9}}},
+        },
+        True,
+    )
+    assert entry["n"] == ["my_lora"]
+    assert entry["t"] == ["a", "b", "concept", "1girl", "blue hair"]  # deduped, training tags last
+    assert entry["b"] == "Anima"  # from baseModel when "sd version" is Unknown
+
+
+def test_build_entry_reads_civitai_info(tmp_path):
+    model = tmp_path / "1.safetensors"
+    model.write_bytes(b"")
+    (tmp_path / "1.api_info.json").write_text(
+        json.dumps({"name": "v2.0", "trainedWords": ["licking"], "baseModel": "Flux.1 D", "model": {"name": "Licking Pose"}}),
+        encoding="utf-8",
+    )
+    entry = ena.build_entry({"filename": str(model), "user_metadata": {}, "metadata": {}}, True)
+    assert entry["n"] == ["Licking Pose"]  # a bare version number is not a name
+    assert entry["t"] == ["licking"]
+    assert entry["b"] == "Flux.1"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
+def test_search_engine():
+    result = subprocess.run(["node", str(ROOT / "tests" / "query.test.js")], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+if __name__ == "__main__" and len(sys.argv) > 1:
+    files = [str(p) for p in Path(sys.argv[1]).rglob("*.safetensors")]
+    bases, no_name, sample = {}, 0, []
     for f in files:
         stem = os.path.splitext(f)[0]
         user = {}
@@ -106,12 +131,7 @@ if len(sys.argv) > 1:
         no_name += not e["n"]
         if len(sample) < 4 and e["n"]:
             sample.append((Path(f).name, e))
-    print(f"\n{len(files)} files; base models: {dict(sorted(bases.items(), key=lambda x: -x[1]))}")
+    print(f"{len(files)} files; base models: {dict(sorted(bases.items(), key=lambda x: -x[1]))}")
     print(f"files without an extra name: {no_name}")
     for name, e in sample:
         print(f"  {name} -> names={e['n'][:2]} tags={e['t'][:4]} base={e['b']}")
-
-if failures:
-    print(f"\n{failures} failed")
-    sys.exit(1)
-print("\nall passed")

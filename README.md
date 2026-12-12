@@ -31,6 +31,8 @@ A search that finds the model you mean, a folder filter that stays a folder filt
 - **Filter bar** - result count, the folders you picked, and base model chips (SDXL, Flux.1, Anima, Krea...) with counts
 - **On/off switch** that applies right away; add it to Quicksettings for a switch in the top bar
 
+Full version history: [Changelog](https://github.com/eduardoabreu81/extra-networks-adv-neo/wiki/Changelog) on the wiki.
+
 ---
 
 ## ✨ Features

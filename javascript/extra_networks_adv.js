@@ -648,6 +648,19 @@
             });
     }
 
+    function wrapTabs() {
+        Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
+            if (origFilter[tabFull]) return;
+            origFilter[tabFull] = extraNetworksApplyFilter[tabFull];
+            if (typeof extraNetworksApplySort !== "undefined") origSort[tabFull] = extraNetworksApplySort[tabFull];
+            extraNetworksApplyFilter[tabFull] = function (force) {
+                if (enabled()) applyFilter(tabFull, force);
+                else origFilter[tabFull](force);
+            };
+            if (active) applyFilter(tabFull, true);
+        });
+    }
+
     function install() {
         if (installed) return true;
         if (typeof extraNetworksApplyFilter === "undefined" || !Object.keys(extraNetworksApplyFilter).length) return false;
@@ -664,14 +677,10 @@
             window.extraNetworksSearchButton = onDirButtonClick;
         }
 
-        Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
-            origFilter[tabFull] = extraNetworksApplyFilter[tabFull];
-            if (typeof extraNetworksApplySort !== "undefined") origSort[tabFull] = extraNetworksApplySort[tabFull];
-            extraNetworksApplyFilter[tabFull] = function (force) {
-                if (enabled()) applyFilter(tabFull, force);
-                else origFilter[tabFull](force);
-            };
-        });
+        wrapTabs();
+        // Gradio 6 mounts img2img (and its Extra Networks tabs) only when it is first opened:
+        // the filters registered after this point are wrapped on the next UI update
+        if (typeof onAfterUiUpdate === "function") onAfterUiUpdate(wrapTabs);
 
         // The on/off setting applies live: Settings -> Apply, or a Quicksettings checkbox.
         if (typeof onOptionsChanged === "function") {

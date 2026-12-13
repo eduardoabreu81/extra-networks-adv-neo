@@ -4,7 +4,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.1.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
+[![Version](https://img.shields.io/badge/Version-0.1.1-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)**
@@ -19,6 +19,10 @@ A precise search and folder filter for the **Extra Networks** tabs (LoRA, Checkp
 ---
 
 ## 🆕 What's New
+
+### v0.1.1 - reForge Support
+
+- **Every Extra Networks tab on reForge (Gradio 6)** - the advanced search now also works in the tabs opened after the page loads (img2img, and txt2img's LoRA tab when it is opened later); Forge Neo is unchanged
 
 ### v0.1.0 - First Release
 

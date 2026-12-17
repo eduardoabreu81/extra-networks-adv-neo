@@ -710,6 +710,8 @@
             tryInstall(0);
         });
     }
+    // Gradio 6 may only set up the Extra Networks tabs when one is first opened, long after tryInstall has stopped
+    if (typeof onAfterUiUpdate === "function") onAfterUiUpdate(install);
 
     window.extraNetworksAdv = { api, state, applyFilter, install };
 })();

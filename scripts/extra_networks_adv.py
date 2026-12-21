@@ -297,6 +297,11 @@ def on_ui_settings():
             "Index the top training tags from LoRA metadata for tag: searches",
             section=SECTION,
         ),
+        "ena_lazy_cards": OptionInfo(
+            True,
+            "Keep the cards of closed Extra Networks tabs out of the page",
+            section=SECTION,
+        ).info("the whole UI gets lighter with big LoRA folders; the cards come back the moment their tab is opened. Applies right away"),
         "ena_show_bar": OptionInfo(
             True,
             "Show the filter bar (result count, folder and base model chips)",

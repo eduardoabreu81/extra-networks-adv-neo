@@ -601,6 +601,156 @@
         applyFilter(tabFull, true);
     }
 
+    // ------------------------------------------------------------------ cards only while their tab is open
+    //
+    // Forge fills every Extra Networks tab of txt2img and of img2img when the page loads, so a big
+    // LoRA folder sits in the page twice, open or not, and every click and UI update pays for it.
+    // The cards of a closed tab wait in a DocumentFragment: the same nodes, so previews, classes and
+    // listeners stay as they were, and they go back the moment the tab is shown again. Only panes
+    // that hold nothing but cards are touched; custom pages (their own UI elsewhere) are left alone.
+
+    const lazy = {}; // tabFull -> {el, stored, keepUntil}
+    let lazyOn = false;
+
+    function lazyEnabled() {
+        return opt("ena_lazy_cards", true) !== false;
+    }
+
+    function cardsEl(tabFull) {
+        return document.getElementById(tabFull + "_cards");
+    }
+
+    function onlyCards(el) {
+        const kids = el.children;
+        if (!kids.length) return false;
+        for (let i = 0; i < kids.length; i++) {
+            if (!kids[i].matches("div.card")) return false;
+        }
+        return true;
+    }
+
+    function paneShown(el) {
+        // A closed tab (Extra Networks or txt2img/img2img) is display:none, which leaves no offsetParent.
+        return !!el && el.isConnected && el.offsetParent !== null;
+    }
+
+    function stash(tabFull) {
+        const s = lazy[tabFull];
+        if (!s || s.stored || !s.el.isConnected || Date.now() < s.keepUntil) return;
+        const frag = document.createDocumentFragment();
+        while (s.el.firstChild) frag.appendChild(s.el.firstChild);
+        s.stored = frag;
+    }
+
+    function unstash(tabFull, refilter) {
+        const s = lazy[tabFull];
+        if (!s) return;
+        s.keepUntil = Date.now() + 600;
+        if (!s.stored) return;
+        const frag = s.stored;
+        s.stored = null;
+        // A Refresh replaces the whole pane: these cards are old, the new ones are already in place.
+        if (cardsEl(tabFull) !== s.el) return;
+        s.el.appendChild(frag);
+        const filter = refilter && typeof extraNetworksApplyFilter !== "undefined" ? extraNetworksApplyFilter[tabFull] : null;
+        if (filter) filter(true);
+    }
+
+    /** Takes over the card panes filled since the last look: page load, Refresh, a tab mounted late on Gradio 6. */
+    function adoptPanes() {
+        if (!lazyOn || typeof extraNetworksApplyFilter === "undefined") return;
+        Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
+            const el = cardsEl(tabFull);
+            if (!el || (lazy[tabFull] && lazy[tabFull].el === el) || !onlyCards(el)) return;
+            lazy[tabFull] = { el: el, stored: null, keepUntil: 0 };
+            if (!paneShown(el)) stash(tabFull);
+        });
+    }
+
+    function syncPanes() {
+        if (!lazyOn) return;
+        adoptPanes();
+        Object.keys(lazy).forEach(function (tabFull) {
+            const s = lazy[tabFull];
+            if (!s.el.isConnected) {
+                delete lazy[tabFull];
+                return;
+            }
+            const shown = paneShown(s.el);
+            if (shown && s.stored) unstash(tabFull, true);
+            else if (!shown && !s.stored) stash(tabFull);
+        });
+    }
+
+    function scheduleSync() {
+        setTimeout(syncPanes, 50);
+        setTimeout(syncPanes, 300);
+    }
+
+    function setLazy(on) {
+        lazyOn = on;
+        if (on) {
+            syncPanes();
+            return;
+        }
+        Object.keys(lazy).forEach(function (tabFull) {
+            unstash(tabFull, true);
+            delete lazy[tabFull];
+        });
+    }
+
+    function wrapGlobal(name, before) {
+        const orig = window[name];
+        if (typeof orig !== "function" || orig.__ena) return;
+        const wrapped = function () {
+            if (lazyOn) before.apply(this, arguments);
+            return orig.apply(this, arguments);
+        };
+        wrapped.__ena = true;
+        window[name] = wrapped;
+    }
+
+    function installLazy() {
+        // Called from Python when an Extra Networks tab is selected; Forge filters it right after.
+        wrapGlobal("extraNetworksTabSelected", function (tabname, id, showPrompt, showNegativePrompt, tabnameFull) {
+            adoptPanes();
+            Object.keys(lazy).forEach(function (tabFull) {
+                if (tabFull === tabnameFull) unstash(tabFull, false);
+                else if (tabFull.indexOf(tabname + "_") === 0) stash(tabFull);
+            });
+            scheduleSync();
+        });
+        // Called when Generation (or any tab that is not an Extra Networks one) is selected.
+        wrapGlobal("extraNetworksUnrelatedTabSelected", function (tabname) {
+            Object.keys(lazy).forEach(function (tabFull) {
+                if (tabFull.indexOf(tabname + "_") === 0) stash(tabFull);
+            });
+            scheduleSync();
+        });
+        // Edit metadata -> Save refreshes one card in place: it must be in the page.
+        wrapGlobal("extraNetworksRefreshSingleCard", function (page, tabname) {
+            unstash(tabname + "_" + String(page).replace(" ", "_"), false);
+            setTimeout(syncPanes, 2000);
+        });
+
+        // txt2img <-> img2img (and every other tab) shows or hides whole sets of panes.
+        if (typeof onUiTabChange === "function") onUiTabChange(scheduleSync);
+        document.addEventListener(
+            "click",
+            function (event) {
+                if (lazyOn && event.target.closest && event.target.closest('[role="tab"], .tab-nav > button')) scheduleSync();
+            },
+            true,
+        );
+        if (typeof onAfterUiUpdate === "function") onAfterUiUpdate(adoptPanes);
+        if (typeof onOptionsChanged === "function") {
+            onOptionsChanged(function () {
+                if (lazyEnabled() !== lazyOn) setLazy(lazyEnabled());
+            });
+        }
+        setLazy(lazyEnabled());
+    }
+
     // ------------------------------------------------------------------ install
 
     function onSearchInput(event) {
@@ -690,6 +840,7 @@
         }
 
         setActive(enabled());
+        installLazy();
         return true;
     }
 
@@ -713,5 +864,5 @@
     // Gradio 6 may only set up the Extra Networks tabs when one is first opened, long after tryInstall has stopped
     if (typeof onAfterUiUpdate === "function") onAfterUiUpdate(install);
 
-    window.extraNetworksAdv = { api, state, applyFilter, install };
+    window.extraNetworksAdv = { api, state, applyFilter, install, lazy, syncPanes };
 })();

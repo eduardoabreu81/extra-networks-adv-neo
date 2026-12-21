@@ -15,7 +15,7 @@
 A precise search and folder filter for the **Extra Networks** tabs (LoRA, Checkpoints, Textual Inversion). Find a LoRA by its **Civitai name or trigger words** even when the file is called `1.safetensors`, pick **folders** without them leaking into the search box, and narrow the list down by **base model** with one click.
 
 > [!Important]
-> Extra Networks Advanced only replaces the search and the folder filter. Cards, sorting, tree view and Refresh stay Forge Neo's own. Turn it off in Settings and Forge's filter is back right away, no reload needed.
+> Extra Networks Advanced replaces the search and the folder filter, and keeps the cards of closed tabs out of the page. The cards themselves, sorting, tree view and Refresh stay Forge Neo's own. Turn either part off in Settings and Forge's behavior is back right away, no reload needed.
 
 ---
 
@@ -52,6 +52,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/extra-networ
   - **subfolders** - decide whether models in subfolders count
 - **Base model chips** - one chip per model family with the number of models left by the other filters; click one to keep only that family, Ctrl+click to add more. `SDXL 1.0`, `sdxl_base_v1-0` and `stable-diffusion-xl-v1-base` all become **SDXL**; Pony, Illustrious and NoobAI keep their own chips; **?** is for models without base model information
 - **Works with what you already have** - reads the files next to your models, written by Forge's *Edit metadata*, [sd-civitai-browser-neo](https://github.com/eduardoabreu81/sd-civitai-browser-neo) or Civitai Helper, plus the metadata inside the safetensors file. Nothing is downloaded and nothing is written
+- **A lighter UI with big LoRA folders** - Forge puts every card of every Extra Networks tab in the page twice (txt2img and img2img), open or not, and every click pays for it. The cards of a closed tab are now kept aside and come back the moment you open it, with the same previews, order and filters; nothing is reloaded from the server
 - **On/off right away** - turn it off and Forge's own filter is back on the spot; turn it on again and your folders and chips are still there
 
 ## 📦 Installation
@@ -105,6 +106,7 @@ The index is kept in memory and rebuilt for a file when it or its side files cha
 | Plain words match | Word start | *Anywhere* behaves like Forge's substring search |
 | Plain words also search the card description | off | `desc:` always does |
 | Index the top training tags from LoRA metadata | on | used by `tag:` and plain words |
+| Keep the cards of closed Extra Networks tabs out of the page | on | off keeps every card in the page, as Forge does; applies right away |
 | Show the filter bar | on | applied on Reload UI |
 
 > [!Tip]

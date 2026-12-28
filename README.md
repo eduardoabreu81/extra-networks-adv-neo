@@ -5,7 +5,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.2.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
+[![Version](https://img.shields.io/badge/Version-0.2.1-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
@@ -20,6 +20,13 @@ A precise search and folder filter for the **Extra Networks** tabs (LoRA, Checkp
 ---
 
 ## 🆕 What's New
+
+### v0.2.1 - Model Generations Told Apart
+
+- **Krea 2 and Krea 3 have their own chips** - both were shown as a single `Krea` chip. They are now `Krea 2` and `Krea 3`, and `base:krea` still finds the two
+- **Flux.3 has its own chip** - Flux.3 Klein models were listed under `Flux.2`. They now get a `Flux.3` chip
+- **One chip for Ideogram 4** - Ideogram 4.0, 4.5 and 4.6 are together under `Ideogram 4` instead of one chip per version
+- **FIBO is now FIBO 2** - the chip carries the generation, like the others
 
 ### v0.2.0 - A Lighter UI With Big LoRA Folders
 

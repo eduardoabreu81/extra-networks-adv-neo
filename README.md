@@ -51,6 +51,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/extra-networ
 - **Base model chips** - one chip per model family with the number of models left by the other filters; click one to keep only that family, Ctrl+click to add more. `SDXL 1.0`, `sdxl_base_v1-0` and `stable-diffusion-xl-v1-base` all become **SDXL**; Pony, Illustrious and NoobAI keep their own chips; **?** is for models without base model information
 - **Works with what you already have** - reads the files next to your models, written by Forge's *Edit metadata*, [sd-civitai-browser-neo](https://github.com/eduardoabreu81/sd-civitai-browser-neo) or Civitai Helper, plus the metadata inside the safetensors file. Nothing is downloaded and nothing is written
 - **A lighter UI with big LoRA folders** - Forge puts every card of every Extra Networks tab in the page twice (txt2img and img2img), open or not, and every click pays for it. The cards of a closed tab are now kept aside and come back the moment you open it, with the same previews, order and filters; nothing is reloaded from the server
+- **Your place in the list is kept** - open another tab or generate, and the list is where you left it when you come back, one position per tab. The **↑ top** button in the filter bar takes you back to the start without touching the search or the filters
 - **On/off right away** - turn it off and Forge's own filter is back on the spot; turn it on again and your folders and chips are still there
 
 ## 📦 Installation
@@ -62,7 +63,7 @@ Full version history: [Changelog](https://github.com/eduardoabreu81/extra-networ
 
 ## 🛠️ How to Use
 
-Open any Extra Networks tab and type in its **Search** box as usual. The filter bar above the folder buttons shows how many models are left, the folders you picked and the base model chips. Hover the **?** at the end of the bar for a quick reminder of the syntax, and use **clear** to reset the search, the folders and the chips at once.
+Open any Extra Networks tab and type in its **Search** box as usual. The filter bar above the folder buttons shows how many models are left, the folders you picked and the base model chips. Hover the **?** at the end of the bar for a quick reminder of the syntax, and use **clear** to reset the search, the folders and the chips at once. Once you scroll down, **↑ top** shows up there too and brings you back to the start of the list.
 
 ### 🔤 Search Syntax
 

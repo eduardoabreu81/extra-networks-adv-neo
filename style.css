@@ -16,7 +16,8 @@
     margin-right: 4px;
 }
 
-.ena-chip {
+/* The selectors are this specific to win over Gradio 6's own rules for every button. */
+.ena-bar .ena-chip.ena-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -26,11 +27,12 @@
     background: var(--background-fill-secondary);
     color: var(--body-text-color);
     font-size: 12px;
+    line-height: 1.2;
     cursor: pointer;
     white-space: nowrap;
 }
 
-.ena-chip:hover {
+.ena-bar .ena-chip.ena-chip:hover {
     border-color: var(--color-accent, var(--primary-500));
 }
 
@@ -39,8 +41,8 @@
     font-variant-numeric: tabular-nums;
 }
 
-.ena-chip.ena-on,
-.ena-chip.ena-folder {
+.ena-bar .ena-chip.ena-on,
+.ena-bar .ena-chip.ena-folder {
     background: color-mix(in srgb, var(--color-accent, var(--primary-500)) 28%, transparent);
     border-color: var(--color-accent, var(--primary-500));
     color: var(--body-text-color);
@@ -51,7 +53,7 @@
     opacity: 0.8;
 }
 
-.ena-chip.ena-folder.ena-exclude {
+.ena-bar .ena-chip.ena-folder.ena-exclude {
     background: transparent;
     color: var(--error-text-color, #e5484d);
     border-color: var(--error-text-color, #e5484d);
@@ -81,8 +83,14 @@
     font-style: italic;
 }
 
-.ena-clear {
+.ena-bar .ena-chip.ena-clear,
+.ena-bar .ena-chip.ena-top {
     background: transparent;
+}
+
+/* Hidden but not removed: the bar keeps its height, so the list never jumps when the button shows up. */
+.ena-bar:not(.ena-scrolled) .ena-top {
+    visibility: hidden;
 }
 
 .ena-help {

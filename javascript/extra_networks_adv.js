@@ -277,6 +277,7 @@
                 refetchedFor: 0,
                 timer: null,
                 lastBar: "",
+                pane: null,
             };
         }
         return state[tabFull];
@@ -351,6 +352,7 @@
         const search = app().querySelector("#" + tabFull + "_extra_search");
         const cards = app().querySelectorAll("#" + tabFull + "_cards div.card");
         if (!search) return;
+        s.pane = document.getElementById(tabFull + "_pane");
 
         if (!s.index && !s.indexLoading) loadIndex(tabFull);
 
@@ -522,6 +524,9 @@
             bar.addEventListener("click", onBarClick);
             pane.insertBefore(bar, pane.firstChild);
             s.lastBar = "";
+            requestAnimationFrame(function () {
+                markScrolled(tabFull);
+            });
         }
 
         const parts = [];
@@ -558,6 +563,8 @@
         const active = s.folders.length || s.bases.size || (search && search.value.trim());
         parts.push('<span class="ena-grow"></span>');
         if (s.indexLoading) parts.push('<span class="ena-loading" title="Reading model names, tags and base models">indexing…</span>');
+        // Always there, shown by the ena-scrolled class of the bar: scrolling never rebuilds the bar.
+        parts.push('<button class="ena-chip ena-top" data-act="top" title="Back to the top of the list">↑ top</button>');
         if (active) parts.push('<button class="ena-chip ena-clear" data-act="clear" title="Clear search, folders and base models">clear</button>');
         parts.push('<span class="ena-help" title="' + esc(HELP) + '">?</span>');
 
@@ -568,6 +575,18 @@
         }
     }
 
+    /** The "top" button is only shown while the list is scrolled down. */
+    function markScrolled(tabFull) {
+        const el = document.getElementById(tabFull + "_cards");
+        const bar = app().querySelector("#" + tabFull + "_pane > .ena-bar");
+        if (el && bar) bar.classList.toggle("ena-scrolled", el.scrollTop > 0);
+    }
+
+    function onCardsScroll(event) {
+        const id = event.target && event.target.id;
+        if (active && id && /_cards$/.test(id)) markScrolled(id.replace(/_cards$/, ""));
+    }
+
     function onBarClick(event) {
         const bar = event.currentTarget;
         const tabFull = bar.dataset.tab;
@@ -575,6 +594,11 @@
         const el = event.target.closest("[data-act]");
         if (!el) return;
         const act = el.dataset.act;
+        if (act === "top") {
+            const cards = document.getElementById(tabFull + "_cards");
+            if (cards) cards.scrollTop = 0;
+            return;
+        }
         if (act === "rm-folder") {
             s.folders.splice(parseInt(el.dataset.i, 10), 1);
         } else if (act === "subfolders") {
@@ -836,12 +860,23 @@
         });
     }
 
+    /** Forge sends the cards after the page loads: a tab opened before that gets a new pane, not filtered yet. */
+    function filterNewPanes() {
+        if (!active) return;
+        forEachTab(function (tabFull) {
+            const pane = document.getElementById(tabFull + "_pane");
+            if (pane && pane !== st(tabFull).pane && pane.offsetParent !== null) applyFilter(tabFull, true);
+        });
+    }
+
     function install() {
         if (installed) return true;
         if (typeof extraNetworksApplyFilter === "undefined" || !Object.keys(extraNetworksApplyFilter).length) return false;
         installed = true;
 
         document.addEventListener("input", onSearchInput, true);
+        // Scroll events do not bubble: caught on the way down, so a pane replaced by Refresh needs no new listener.
+        document.addEventListener("scroll", onCardsScroll, { capture: true, passive: true });
 
         if (typeof window.extraNetworksTreeProcessDirectoryClick === "function") {
             origTreeDir = window.extraNetworksTreeProcessDirectoryClick;
@@ -855,7 +890,10 @@
         wrapTabs();
         // Gradio 6 mounts img2img (and its Extra Networks tabs) only when it is first opened:
         // the filters registered after this point are wrapped on the next UI update
-        if (typeof onAfterUiUpdate === "function") onAfterUiUpdate(wrapTabs);
+        if (typeof onAfterUiUpdate === "function") {
+            onAfterUiUpdate(wrapTabs);
+            onAfterUiUpdate(filterNewPanes);
+        }
 
         // The on/off setting applies live: Settings -> Apply, or a Quicksettings checkbox.
         if (typeof onOptionsChanged === "function") {

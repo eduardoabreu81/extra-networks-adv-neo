@@ -608,8 +608,10 @@
     // The cards of a closed tab wait in a DocumentFragment: the same nodes, so previews, classes and
     // listeners stay as they were, and they go back the moment the tab is shown again. Only panes
     // that hold nothing but cards are touched; custom pages (their own UI elsewhere) are left alone.
+    //
+    // An emptied pane goes back to the top, so its scroll position is kept here and put back with the cards.
 
-    const lazy = {}; // tabFull -> {el, stored, keepUntil}
+    const lazy = {}; // tabFull -> {el, stored, keepUntil, top, restore}
     let lazyOn = false;
 
     function lazyEnabled() {
@@ -652,8 +654,29 @@
         // A Refresh replaces the whole pane: these cards are old, the new ones are already in place.
         if (cardsEl(tabFull) !== s.el) return;
         s.el.appendChild(frag);
+        s.restore = true;
         const filter = refilter && typeof extraNetworksApplyFilter !== "undefined" ? extraNetworksApplyFilter[tabFull] : null;
         if (filter) filter(true);
+        restoreScroll(s);
+    }
+
+    /** Remembers where the pane is, except while it is closed or empty: it reads 0 then. */
+    function trackScroll(s) {
+        s.top = s.el.scrollTop;
+        s.el.addEventListener(
+            "scroll",
+            function () {
+                if (!s.stored && !s.restore && paneShown(s.el)) s.top = s.el.scrollTop;
+            },
+            { passive: true },
+        );
+    }
+
+    /** A pane that is still closed cannot be scrolled: syncPanes tries again once it is shown. */
+    function restoreScroll(s) {
+        if (!s.restore || !paneShown(s.el)) return;
+        s.el.scrollTop = s.top;
+        s.restore = false;
     }
 
     /** Takes over the card panes filled since the last look: page load, Refresh, a tab mounted late on Gradio 6. */
@@ -662,7 +685,8 @@
         Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
             const el = cardsEl(tabFull);
             if (!el || (lazy[tabFull] && lazy[tabFull].el === el) || !onlyCards(el)) return;
-            lazy[tabFull] = { el: el, stored: null, keepUntil: 0 };
+            lazy[tabFull] = { el: el, stored: null, keepUntil: 0, top: 0, restore: false };
+            trackScroll(lazy[tabFull]);
             if (!paneShown(el)) stash(tabFull);
         });
     }
@@ -678,6 +702,7 @@
             }
             const shown = paneShown(s.el);
             if (shown && s.stored) unstash(tabFull, true);
+            else if (shown) restoreScroll(s);
             else if (!shown && !s.stored) stash(tabFull);
         });
     }

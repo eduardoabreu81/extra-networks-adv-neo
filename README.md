@@ -5,7 +5,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.2.1-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
+[![Version](https://img.shields.io/badge/Version-0.3.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
@@ -21,18 +21,12 @@ A precise search and folder filter for the **Extra Networks** tabs (LoRA, Checkp
 
 ## 🆕 What's New
 
-### v0.2.1 - Model Generations Told Apart
+### v0.3.0 - Back To Top, And Your Place Is Kept
 
-- **Krea 2 and Krea 3 have their own chips** - both were shown as a single `Krea` chip. They are now `Krea 2` and `Krea 3`, and `base:krea` still finds the two
-- **Flux.3 has its own chip** - Flux.3 Klein models were listed under `Flux.2`. They now get a `Flux.3` chip
-- **One chip for Ideogram 4** - Ideogram 4.0, 4.5 and 4.6 are together under `Ideogram 4` instead of one chip per version
-- **FIBO is now FIBO 2** - the chip carries the generation, like the others
-
-### v0.2.0 - A Lighter UI With Big LoRA Folders
-
-- **A lighter UI with big LoRA folders** - Forge puts every card of every Extra Networks tab in the page twice (txt2img and img2img), open or not, so every click and tab switch gets slower as your folders grow. The cards of a closed tab are now kept aside and come back the moment you open it, with the same previews, order and filters. Nothing is reloaded from the server, and Refresh works as before
-- **New setting** - *Keep the cards of closed Extra Networks tabs out of the page*, on by default; turn it off to keep every card in the page, as Forge does. Applies right away
-- **Filter bar on Gradio 6** - it now also shows up when an Extra Networks tab is opened for the first time long after the page loaded
+- **New `↑ top` button** - it shows up in the filter bar once you scroll down the LoRA, Checkpoints or Textual Inversion list, and takes you back to the first card. Your search, folders and filters stay as they are
+- **The list stays where you left it** - since v0.2.0 it went back to the beginning every time you left an Extra Networks tab and came back. It now opens at the same place, in txt2img and img2img
+- **Filter bar always there** - opening a tab before Forge finished sending its cards could leave it without the bar and with the search ignored
+- **Chips at the right size on Gradio 6** - they were taller than they should be
 
 Full version history: [Changelog](https://github.com/eduardoabreu81/extra-networks-adv-neo/wiki/Changelog) on the wiki.
 

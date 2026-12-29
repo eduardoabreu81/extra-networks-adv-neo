@@ -5,7 +5,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-0.3.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
+[![Version](https://img.shields.io/badge/Version-0.4.0-brightgreen)](https://github.com/eduardoabreu81/extra-networks-adv-neo)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Extension for [Stable Diffusion WebUI Forge - Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) and [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)**
@@ -21,12 +21,13 @@ A precise search and folder filter for the **Extra Networks** tabs (LoRA, Checkp
 
 ## 🆕 What's New
 
-### v0.3.0 - Back To Top, And Your Place Is Kept
+### v0.4.0 - Favorites
 
-- **New `↑ top` button** - it shows up in the filter bar once you scroll down the LoRA, Checkpoints or Textual Inversion list, and takes you back to the first card. Your search, folders and filters stay as they are
-- **The list stays where you left it** - since v0.2.0 it went back to the beginning every time you left an Extra Networks tab and came back. It now opens at the same place, in txt2img and img2img
-- **Filter bar always there** - opening a tab before Forge finished sending its cards could leave it without the bar and with the search ignored
-- **Chips at the right size on Gradio 6** - they were taller than they should be
+- **Favorites on every card** - hover a LoRA, checkpoint or embedding and click its heart. A favorite keeps a small red heart in the corner, in txt2img and img2img
+- **New `♥` chip in the filter bar** - shows only your favorites, together with the search, the folders and the base model chips
+- **`is:fav` in the search** - `is:fav folder:style` finds your favorite styles, and `-is:fav` everything that is not a favorite
+- **New setting** - *Favorites first in the list*, off by default. The sort order you picked still applies inside each group
+- **Favorites follow your files** - move a model to another folder and it stays a favorite; renaming the file drops it. The list is kept in the extension's own folder and your model files are never changed
 
 Full version history: [Changelog](https://github.com/eduardoabreu81/extra-networks-adv-neo/wiki/Changelog) on the wiki.
 

@@ -119,6 +119,40 @@ def test_build_entry_reads_civitai_info(tmp_path):
     assert entry["b"] == "Flux.1"
 
 
+@pytest.fixture
+def favorites(tmp_path, monkeypatch):
+    monkeypatch.setattr(ena, "FAVORITES_FILE", tmp_path / "data" / "favorites.json")
+    pages = [types.SimpleNamespace(extra_networks_tabname=n) for n in ("lora", "checkpoints")]
+    monkeypatch.setattr(ena.ui_extra_networks, "extra_pages", pages)
+    return ena.FAVORITES_FILE
+
+
+def test_favorites_are_kept_by_tab(favorites):
+    assert ena.read_favorites() == {}
+    ena.set_favorite("lora", "same name", True)
+    ena.set_favorite("Lora", "ação", True)
+    ena.set_favorite("lora", "ação", True)
+    ena.set_favorite("checkpoints", "same name", True)
+    assert ena.set_favorite("lora", "same name", False) == ["ação"]
+    assert ena.set_favorite("lora", "never added", False) == ["ação"]
+    assert ena.read_favorites() == {"lora": ["ação"], "checkpoints": ["same name"]}
+
+
+def test_favorites_reject_unknown_cards(favorites):
+    for tab, name in (("nope", "a"), ("lora", "")):
+        with pytest.raises(ValueError):
+            ena.set_favorite(tab, name, True)
+    assert not favorites.exists()
+
+
+def test_unreadable_favorites_are_never_overwritten(favorites):
+    favorites.parent.mkdir()
+    favorites.write_text('{"favorites": {"lora": ["a"', encoding="utf-8")
+    with pytest.raises(Exception):
+        ena.set_favorite("lora", "b", True)
+    assert favorites.read_text(encoding="utf-8") == '{"favorites": {"lora": ["a"'
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
 def test_search_engine():
     result = subprocess.run(["node", str(ROOT / "tests" / "query.test.js")], capture_output=True, text=True)

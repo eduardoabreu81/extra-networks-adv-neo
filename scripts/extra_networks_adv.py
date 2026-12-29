@@ -10,6 +10,8 @@ This script exposes a small JSON index per Extra Networks tab with, for each fil
 
 The browser side (javascript/extra_networks_adv.js) joins it to the cards by
 `data-sort-path`, which Forge sets to `str(Path(filename)).lower()`.
+
+It also keeps the favorites, by tab and card name, in `data/favorites.json`.
 """
 
 import json
@@ -26,6 +28,8 @@ from modules.shared import OptionInfo
 
 SECTION = ("extra_networks_adv", "Extra Networks Advanced")
 ROUTE = "/extra-networks-adv/index"
+FAVORITES_ROUTE = "/extra-networks-adv/favorites"
+FAVORITES_FILE = Path(__file__).resolve().parent.parent / "data" / "favorites.json"
 MAX_TAGS = 80
 MAX_TRAINING_TAGS = 30
 
@@ -76,6 +80,7 @@ BASE_RULES = [
 
 _cache: dict[str, tuple] = {}
 _lock = threading.Lock()
+_favorites_lock = threading.Lock()
 
 
 def canon_base(raw) -> str:
@@ -269,11 +274,61 @@ def build_index(tab: str) -> dict:
     return {"tab": tab, "items": out}
 
 
+def read_favorites() -> dict[str, list[str]]:
+    """Favorites by tab. A file that exists but cannot be read raises: taking it for an
+    empty list would erase every favorite on the next click."""
+    try:
+        text = FAVORITES_FILE.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    favorites = json.loads(text)["favorites"]
+    return {str(tab): [str(name) for name in names] for tab, names in favorites.items()}
+
+
+def set_favorite(tab: str, name: str, on: bool) -> list[str]:
+    """Adds or removes one card and returns the favorites of its tab. One card at a time, so
+    two browser windows never overwrite each other's list."""
+    tab = (tab or "").lower()
+    if not name or _page_for(tab) is None:
+        raise ValueError("unknown card")
+    with _favorites_lock:
+        favorites = read_favorites()
+        names = set(favorites.get(tab, []))
+        if on:
+            names.add(name)
+        else:
+            names.discard(name)
+        favorites[tab] = sorted(names, key=str.lower)
+        FAVORITES_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temp = FAVORITES_FILE.with_suffix(".tmp")
+        temp.write_text(json.dumps({"version": 1, "favorites": favorites}, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temp, FAVORITES_FILE)
+        return favorites[tab]
+
+
 def on_app_started(_demo, app):
     def index(tab: str = "lora"):
         return build_index(tab)
 
+    def favorites_get():
+        try:
+            with _favorites_lock:
+                return {"favorites": read_favorites()}
+        except Exception as e:
+            print(f"[Extra-Networks-Adv] could not read {FAVORITES_FILE}: {e}")
+            return {"error": str(e)}
+
+    def favorites_set(data: dict):
+        try:
+            tab, name = str(data.get("tab") or ""), str(data.get("name") or "")
+            return {"tab": tab, "names": set_favorite(tab, name, bool(data.get("on")))}
+        except Exception as e:
+            print(f"[Extra-Networks-Adv] could not save the favorite: {e}")
+            return {"error": str(e)}
+
     app.add_api_route(ROUTE, index, methods=["GET"])
+    app.add_api_route(FAVORITES_ROUTE, favorites_get, methods=["GET"])
+    app.add_api_route(FAVORITES_ROUTE, favorites_set, methods=["POST"])
 
 
 def on_ui_settings():
@@ -300,6 +355,11 @@ def on_ui_settings():
             "Index the top training tags from LoRA metadata for tag: searches",
             section=SECTION,
         ),
+        "ena_favorites_first": OptionInfo(
+            False,
+            "Favorites first in the list",
+            section=SECTION,
+        ).info("the sort order you picked still applies inside each group. Applies right away"),
         "ena_lazy_cards": OptionInfo(
             True,
             "Keep the cards of closed Extra Networks tabs out of the page",

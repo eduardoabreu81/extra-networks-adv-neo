@@ -55,6 +55,13 @@ t("name: ignores tags", () => assert(!q("name:blue", recs.blueHair) && q("name:d
 t("accents are ignored", () => assert(q("licking anothér", recs.anima1)));
 t("lone dash and empty field are ignored", () => assert(q("- tag: flux", recs.fluxDev)));
 
+t("is:fav", () => {
+    const fav = Object.assign({}, recs.fluxDev, { fav: true });
+    assert(q("is:fav", fav) && q("is:favorite flux", fav) && q("is:f", fav));
+    assert(!q("is:fav", recs.fluxDev) && q("-is:fav", recs.fluxDev) && !q("-is:fav", fav));
+    assert(!q("is:other", fav) && !q("fav", fav));
+});
+
 t("folder include, subfolders on", () => assert(foldersMatch(recs.blueHair.dir, [{ path: "lora/anima", mode: "include" }], true)));
 t("folder include, subfolders off", () => assert(!foldersMatch(recs.blueHair.dir, [{ path: "lora/anima", mode: "include" }], false)));
 t("folder prefix is not a substring", () => assert(!foldersMatch("lora/anima2", [{ path: "lora/anima", mode: "include" }], true)));

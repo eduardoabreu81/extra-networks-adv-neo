@@ -105,6 +105,43 @@
     cursor: help;
 }
 
+/* Favorites: the heart is one of the card's own buttons, so it takes their size and shows on hover.
+   Outside of it, a favorite keeps a small heart in the corner. */
+.ena-fav.card-button {
+    cursor: pointer;
+}
+
+.ena-fav::before {
+    content: "♡";
+}
+
+.ena-is-fav .ena-fav::before {
+    content: "♥";
+    color: #ff4d6d;
+}
+
+.ena-active .card.ena-is-fav::after {
+    content: "♥";
+    position: absolute;
+    top: 0.25em;
+    right: 0.35em;
+    z-index: 1;
+    font-size: 1.6rem;
+    line-height: 1;
+    color: #ff4d6d;
+    text-shadow: 0 0 3px black, 0 0 3px black;
+    pointer-events: none;
+}
+
+.ena-active .card.card-minimal.ena-is-fav::after {
+    font-size: 1rem;
+}
+
+.ena-active .card.ena-is-fav:hover::after,
+body:not(.ena-active) .ena-fav {
+    display: none;
+}
+
 /* Folder selection in the tree and in the folder buttons */
 .ena-active .tree-list-content-dir[data-ena="include"] {
     background: color-mix(in srgb, var(--color-accent, var(--primary-500)) 22%, transparent);

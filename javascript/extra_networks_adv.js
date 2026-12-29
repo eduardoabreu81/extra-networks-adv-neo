@@ -11,6 +11,7 @@
  *   anime | manga      either one
  *   *flux              match anywhere inside a word
  *   name: folder: tag: base: hash: desc:   search one field only (tag:"blue hair")
+ *   is:fav             favorites only
  *
  * Folders (tree or folder buttons): click = only this folder, Ctrl+click = add,
  * Alt+click = exclude. The folder selection is kept apart from the search text.
@@ -34,6 +35,7 @@
         hash: "hash",
         desc: "desc",
         description: "desc",
+        is: "is",
     };
 
     function norm(s) {
@@ -161,6 +163,9 @@
                 return !!rec.hash && rec.hash.indexOf(term.text) === 0;
             case "desc":
                 return textMatch(rec.desc, term, anywhere);
+            case "is":
+                // "f" to "favorites": the list does not go blank while the word is being typed.
+                return !!rec.fav && "favorites".indexOf(term.text) === 0;
             default:
                 return textMatch(rec.all, term, anywhere) || (!!(opt && opt.description) && textMatch(rec.desc, term, anywhere));
         }
@@ -230,6 +235,7 @@
             baseLabel: base,
             hash: String(data.hash || "").trim().toLowerCase(),
             desc: norm(data.desc),
+            fav: !!data.fav,
             all: [name, norm(dir), tags, norm(base)].join(" ¦ "),
         };
     }
@@ -269,6 +275,7 @@
             state[tabFull] = {
                 folders: [],
                 bases: new Set(),
+                favOnly: false,
                 subfolders: true,
                 index: null,
                 indexVersion: 0,
@@ -314,6 +321,140 @@
             });
     }
 
+    // ------------------------------------------------------------------ favorites
+    //
+    // Kept on the server by tab and card name (one list for txt2img and img2img), so they follow
+    // a file moved to another folder. The hearts only show up once the list has been read.
+
+    const FAVORITES_URL = "./extra-networks-adv/favorites";
+    const favs = { byTab: null, loading: false, triedAt: 0 }; // byTab: extraTab -> Set of names
+
+    function favSet(tabFull) {
+        if (!favs.byTab) return null;
+        const extraTab = splitTabFull(tabFull).extraTab.toLowerCase();
+        if (!favs.byTab[extraTab]) favs.byTab[extraTab] = new Set();
+        return favs.byTab[extraTab];
+    }
+
+    function readReply(r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json().then(function (data) {
+            if (!data || data.error) throw new Error(data ? data.error : "empty reply");
+            return data;
+        });
+    }
+
+    function loadFavorites() {
+        if (favs.byTab || favs.loading || Date.now() - favs.triedAt < 10000) return;
+        favs.loading = true;
+        favs.triedAt = Date.now();
+        fetch(FAVORITES_URL, { cache: "no-store" })
+            .then(readReply)
+            .then(function (data) {
+                favs.byTab = {};
+                Object.keys(data.favorites).forEach(function (tab) {
+                    favs.byTab[tab] = new Set(data.favorites[tab]);
+                });
+                forEachTab(function (tabFull) {
+                    applyFilter(tabFull, favoritesFirst());
+                });
+            })
+            .catch(function (e) {
+                console.warn("[Extra-Networks-Adv] favorites unavailable:", e);
+            })
+            .finally(function () {
+                favs.loading = false;
+            });
+    }
+
+    /** Filters both txt2img and img2img again; the list is only sorted again when favorites lead it. */
+    function favoritesChanged(extraTab) {
+        forEachTab(function (tabFull) {
+            if (splitTabFull(tabFull).extraTab === extraTab) applyFilter(tabFull, favoritesFirst());
+        });
+    }
+
+    function toggleFavorite(card) {
+        const pane = card.closest('[id$="_cards"]');
+        const name = card.dataset.name;
+        if (!pane || !name) return;
+        const tabFull = pane.id.replace(/_cards$/, "");
+        const extraTab = splitTabFull(tabFull).extraTab;
+        const names = favSet(tabFull);
+        if (!names) return;
+        const on = !names.has(name);
+        const set = function (value) {
+            if (value) names.add(name);
+            else names.delete(name);
+            favoritesChanged(extraTab);
+        };
+        set(on);
+        fetch(FAVORITES_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tab: extraTab, name: name, on: on }),
+        })
+            .then(readReply)
+            .catch(function (e) {
+                console.warn("[Extra-Networks-Adv] favorite not saved:", e);
+                set(!on);
+            });
+    }
+
+    /** The heart sits with the card's own buttons; other extensions may move that row, so it is looked up in the whole card. */
+    function markFavorite(card, fav) {
+        card.classList.toggle("ena-is-fav", fav);
+        let heart = card.querySelector(".ena-fav");
+        if (!heart) {
+            const row = card.querySelector(".button-row");
+            if (!row) return;
+            heart = document.createElement("div");
+            heart.className = "ena-fav card-button";
+            row.appendChild(heart);
+        }
+        const title = fav ? "Remove from favorites" : "Add to favorites";
+        if (heart.title !== title) heart.title = title;
+    }
+
+    // Caught on the way down: the card itself reacts to a click by going into the prompt.
+    function onHeartClick(event) {
+        const heart = event.target.closest && event.target.closest(".ena-fav");
+        const card = heart && heart.closest("div.card");
+        if (!card) return;
+        event.preventDefault();
+        event.stopPropagation();
+        toggleFavorite(card);
+    }
+
+    function favoritesFirst() {
+        return !!opt("ena_favorites_first", false);
+    }
+
+    /** Runs after every sort: favorites go to the front, both groups keep the order they came in. */
+    function liftFavorites(tabFull) {
+        const names = favSet(tabFull);
+        if (!active || !favoritesFirst() || !names || !names.size) return;
+        const el = document.getElementById(tabFull + "_cards");
+        if (!el) return;
+        const lifted = [];
+        let past = false; // a card that is not a favorite was already seen
+        let needed = false;
+        el.querySelectorAll(":scope > div.card").forEach(function (card) {
+            if (!names.has(card.dataset.name)) {
+                past = true;
+                return;
+            }
+            lifted.push(card);
+            if (past) needed = true;
+        });
+        if (!needed) return;
+        const frag = document.createDocumentFragment();
+        lifted.forEach(function (card) {
+            frag.appendChild(card);
+        });
+        el.insertBefore(frag, el.firstChild);
+    }
+
     function cardRecord(card, s) {
         const key = card.dataset.sortPath || "";
         const cached = records.get(card);
@@ -341,8 +482,14 @@
     function hasQueryText(clauses) {
         return clauses.some(function (c) {
             return !c.neg && c.alts.some(function (t) {
-                return t.text.length >= 4;
+                return t.field !== "is" && t.text.length >= 4;
             });
+        });
+    }
+
+    function asksFavorites(clauses) {
+        return clauses.some(function (c) {
+            return !c.neg && c.alts.some((t) => t.field === "is");
         });
     }
 
@@ -355,6 +502,8 @@
         s.pane = document.getElementById(tabFull + "_pane");
 
         if (!s.index && !s.indexLoading) loadIndex(tabFull);
+        loadFavorites();
+        const favNames = favSet(tabFull);
 
         const clauses = parseQuery(search.value);
         const matchOpt = {
@@ -362,18 +511,24 @@
             description: !!opt("ena_search_description", false),
         };
         const revealHidden = hasQueryText(clauses) || s.folders.some((f) => f.mode !== "exclude");
+        const wantFavs = s.favOnly || asksFavorites(clauses);
         const baseCounts = new Map();
+        let favCount = 0;
         let visible = 0;
         let missing = 0;
 
         cards.forEach(function (card) {
             const rec = cardRecord(card, s);
             if (s.index && !rec.inIndex) missing++;
+            rec.fav = !!favNames && favNames.has(card.dataset.name);
+            if (favNames) markFavorite(card, rec.fav);
             let show = true;
-            if (rec.searchOnly && !revealHidden) show = false;
+            if (rec.searchOnly && !revealHidden && !(wantFavs && rec.fav)) show = false;
             if (show && s.folders.length && !foldersMatch(rec.dir, s.folders, s.subfolders)) show = false;
             if (show && clauses.length && !matchQuery(rec, clauses, matchOpt)) show = false;
-            // Base model chips count what the other filters leave, so they never offer a dead end.
+            // The chips count what the other filters leave, so they never offer a dead end.
+            if (show && rec.fav && (!s.bases.size || s.bases.has(rec.baseLabel || "?"))) favCount++;
+            if (show && s.favOnly && !rec.fav) show = false;
             if (show) {
                 const label = rec.baseLabel || "?";
                 baseCounts.set(label, (baseCounts.get(label) || 0) + 1);
@@ -391,10 +546,11 @@
         }
 
         markFolders(tabFull);
-        renderBar(tabFull, visible, cards.length, baseCounts);
+        renderBar(tabFull, visible, cards.length, baseCounts, favCount);
 
         const sort = origSort[tabFull] || (typeof extraNetworksApplySort !== "undefined" ? extraNetworksApplySort[tabFull] : null);
         if (sort) sort(force);
+        liftFavorites(tabFull);
     }
 
     function scheduleFilter(tabFull) {
@@ -503,6 +659,7 @@
         "",
         "Folders: click = only this one, Ctrl+click = add, Alt+click = exclude",
         "Base chips: click to filter, Ctrl+click to add more",
+        "Favorites: the heart on a card adds it, the ♥ chip or is:fav shows only them",
     ].join("\n");
 
     function esc(s) {
@@ -511,7 +668,7 @@
         });
     }
 
-    function renderBar(tabFull, visible, total, baseCounts) {
+    function renderBar(tabFull, visible, total, baseCounts, favCount) {
         if (!opt("ena_show_bar", true)) return;
         const pane = app().querySelector("#" + tabFull + "_pane");
         if (!pane) return;
@@ -531,6 +688,13 @@
 
         const parts = [];
         parts.push('<span class="ena-count" title="Shown / total">' + visible + " / " + total + "</span>");
+
+        const favNames = favSet(tabFull);
+        if (s.favOnly || (favNames && favNames.size)) {
+            parts.push(
+                '<button class="ena-chip ena-favs' + (s.favOnly ? " ena-on" : "") + '" data-act="favs" title="' + (s.favOnly ? "Showing favorites only, click to show all" : "Show favorites only") + '">♥ <span class="ena-n">' + favCount + "</span></button>",
+            );
+        }
 
         s.folders.forEach(function (f, i) {
             const label = f.label || f.path.replace(/^\*\//, "").split("/").pop() || f.path;
@@ -560,12 +724,12 @@
         }
 
         const search = app().querySelector("#" + tabFull + "_extra_search");
-        const active = s.folders.length || s.bases.size || (search && search.value.trim());
+        const active = s.folders.length || s.bases.size || s.favOnly || (search && search.value.trim());
         parts.push('<span class="ena-grow"></span>');
         if (s.indexLoading) parts.push('<span class="ena-loading" title="Reading model names, tags and base models">indexing…</span>');
         // Always there, shown by the ena-scrolled class of the bar: scrolling never rebuilds the bar.
         parts.push('<button class="ena-chip ena-top" data-act="top" title="Back to the top of the list">↑ top</button>');
-        if (active) parts.push('<button class="ena-chip ena-clear" data-act="clear" title="Clear search, folders and base models">clear</button>');
+        if (active) parts.push('<button class="ena-chip ena-clear" data-act="clear" title="Clear search, folders, base models and favorites only">clear</button>');
         parts.push('<span class="ena-help" title="' + esc(HELP) + '">?</span>');
 
         const html = parts.join("");
@@ -614,9 +778,12 @@
             } else {
                 s.bases = new Set([b]);
             }
+        } else if (act === "favs") {
+            s.favOnly = !s.favOnly;
         } else if (act === "clear") {
             s.folders = [];
             s.bases.clear();
+            s.favOnly = false;
             const search = app().querySelector("#" + tabFull + "_extra_search");
             if (search) search.value = "";
         } else {
@@ -752,7 +919,7 @@
         const orig = window[name];
         if (typeof orig !== "function" || orig.__ena) return;
         const wrapped = function () {
-            if (lazyOn) before.apply(this, arguments);
+            before.apply(this, arguments);
             return orig.apply(this, arguments);
         };
         wrapped.__ena = true;
@@ -778,7 +945,14 @@
         });
         // Edit metadata -> Save refreshes one card in place: it must be in the page.
         wrapGlobal("extraNetworksRefreshSingleCard", function (page, tabname) {
-            unstash(tabname + "_" + String(page).replace(" ", "_"), false);
+            const tabFull = tabname + "_" + String(page).replace(" ", "_");
+            unstash(tabFull, false);
+            // The card that comes back is a new one: it needs its heart and the filter.
+            [500, 1500].forEach(function (ms) {
+                setTimeout(function () {
+                    applyFilter(tabFull, false);
+                }, ms);
+            });
             setTimeout(syncPanes, 2000);
         });
 
@@ -851,7 +1025,13 @@
         Object.keys(extraNetworksApplyFilter).forEach(function (tabFull) {
             if (origFilter[tabFull]) return;
             origFilter[tabFull] = extraNetworksApplyFilter[tabFull];
-            if (typeof extraNetworksApplySort !== "undefined") origSort[tabFull] = extraNetworksApplySort[tabFull];
+            if (typeof extraNetworksApplySort !== "undefined" && extraNetworksApplySort[tabFull]) {
+                origSort[tabFull] = extraNetworksApplySort[tabFull];
+                extraNetworksApplySort[tabFull] = function (force) {
+                    origSort[tabFull](force);
+                    liftFavorites(tabFull);
+                };
+            }
             extraNetworksApplyFilter[tabFull] = function (force) {
                 if (enabled()) applyFilter(tabFull, force);
                 else origFilter[tabFull](force);
@@ -875,6 +1055,7 @@
         installed = true;
 
         document.addEventListener("input", onSearchInput, true);
+        document.addEventListener("click", onHeartClick, true);
         // Scroll events do not bubble: caught on the way down, so a pane replaced by Refresh needs no new listener.
         document.addEventListener("scroll", onCardsScroll, { capture: true, passive: true });
 
@@ -897,8 +1078,17 @@
 
         // The on/off setting applies live: Settings -> Apply, or a Quicksettings checkbox.
         if (typeof onOptionsChanged === "function") {
+            let favsLed = favoritesFirst();
             onOptionsChanged(function () {
+                const led = favoritesFirst();
+                const changed = led !== favsLed;
+                favsLed = led;
                 if (enabled() !== active) setActive(enabled());
+                else if (changed && active) {
+                    forEachTab(function (tabFull) {
+                        applyFilter(tabFull, true);
+                    });
+                }
             });
         }
 
